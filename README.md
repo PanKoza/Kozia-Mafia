@@ -61,14 +61,27 @@ New Project → repozytorium → `Root Directory: client`, framework Vite. Zmien
 
 ## Jak grać
 
-1. Host loguje się na `/admin`, tworzy grę (nazwa, hasło, liczba mafiozów) i udostępnia link/QR.
+1. Host loguje się na `/admin`, tworzy grę (nazwa, hasło, liczba mafiozów) i udostępnia link/QR. Jeśli host też gra, wpisuje swój nick w polu „Ja też gram” – trafia od razu do aplikacji gracza (szczegóły niżej).
 2. Gracze otwierają link → animowane intro z wibracją → nick + hasło → poczekalnia (warto włączyć powiadomienia).
 3. Host klika **Rozpocznij grę** → losowanie ról, powiadomienie, ostrzeżenie o ochronie telefonu, samouczek, odsłonięcie roli (przytrzymaj kartę).
-4. Każdy dzień host steruje fazami:
+4. Każdy dzień składa się z faz (domyślnie przełącza je **autopilot**, host może też sterować ręcznie):
    - **Mini-gry**: ⚔️ Wojna i 🍎 Targ (nagroda: nominacja na Szeryfa/Ochroniarza), 4 gry zręcznościowe (nagroda: karty).
    - **🏛️ Obrady miasta**: wszyscy głosują, najwięcej głosów = eliminacja (remis/wstrzymanie = nikt).
    - **🌙 Noc mafii**: mafia wybiera ofiarę (głosy na żywo + tajny czat), Ochroniarz chroni.
 5. Gra kończy się automatycznie: brak mafii → wygrywają Obywatele; mafii tyle co obywateli → wygrywa Mafia.
+
+### Autopilot (gra toczy się sama)
+Domyślnie włączony w nowych grach. Serwer sam prowadzi dzień: **poranek → mini-gra → dyskusja → obrady miasta → wyniki → noc → kolejny dzień**, a w mini-grach przełącza rundy i etapy. Każdy etap ma licznik widoczny u góry ekranu u wszystkich graczy.
+- Gdy wszyscy już zdecydowali (oddali głosy, mafia zgodnie wybrała cel i Ochroniarz kogoś chroni, wszyscy obstawili/podali ceny/zagrali), licznik skraca się do 8 s.
+- Mini-gry są losowane: najpierw o wolne role (Wojna → Szeryf, Targ → Ochroniarz, Wyścig → Medyk), potem o niezdobyte karty. Liczbę mini-gier dziennie (0–3), wszystkie czasy i listę gier w losowaniu ustawia się w panelu.
+- Kto nie zdąży: w Wojnie pojedynek przepada, w Pakcie liczy się współpraca, w Wyścigu żetony są rozkładane losowo, w Pokerze następuje czekanie/pas, a zwycięzca, który nie nominuje w czasie, nominuje sam siebie.
+- **Dalej teraz** pomija bieżący licznik (działa też przy wyłączonym autopilocie – wtedy gra jest prowadzona tylko tym przyciskiem albo klasycznie z panelu).
+- Gry zapisane przed wprowadzeniem autopilota startują z nim wyłączonym.
+
+### Host też gra
+- Przy tworzeniu gry wpisz swój nick w „Ja też gram” albo w poczekalni panelu kliknij **Dołącz jako gracz**. Można też w trakcie dać „panel hosta w aplikacji” dowolnemu graczowi (klik w gracza w panelu).
+- Host dostaje losową rolę jak każdy. W aplikacji gracza w poczekalni widzi zaproszenie (QR, hasło), liczbę mafiozów, ustawienia autopilota i przycisk startu, a w trakcie gry – **koronę** w nagłówku: autopilot, „Dalej teraz”, ogłoszenia, przerwanie mini-gry, zakończenie gry.
+- Panel hosta w aplikacji **nie pokazuje ról, głosów ani wyników innych** i nie pozwala eliminować, nadawać ról ani kart. Panel `/admin` nadal pokazuje wszystko – grając, nie zaglądaj do niego (tylko w awarii).
 
 ### Role specjalne
 - **⭐ Szeryf** – raz dziennie sprawdza, czy gracz jest mafią.

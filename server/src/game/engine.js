@@ -1,4 +1,4 @@
-import { CARDS, ROLES, SPECIAL_ROLES } from './constants.js';
+import { AUTO_DEFAULTS, CARDS, ROLES, SPECIAL_ROLES } from './constants.js';
 import {
   alivePlayers,
   fail,
@@ -20,7 +20,7 @@ import {
 /* Creation & lobby                                                    */
 /* ------------------------------------------------------------------ */
 
-export function createGame({ name, mafiaCount = 2, revealRoles = true }, existingCodes) {
+export function createGame({ name, mafiaCount = 2, revealRoles = true, autopilot = true }, existingCodes) {
   let code;
   do code = makeCode();
   while (existingCodes.has(code));
@@ -28,7 +28,12 @@ export function createGame({ name, mafiaCount = 2, revealRoles = true }, existin
     code,
     name: (name || 'Kozia Mafia').slice(0, 60),
     createdAt: Date.now(),
-    settings: { mafiaCount: Math.max(1, Number(mafiaCount) || 1), revealRoles: !!revealRoles },
+    settings: {
+      mafiaCount: Math.max(1, Number(mafiaCount) || 1),
+      revealRoles: !!revealRoles,
+      auto: { ...AUTO_DEFAULTS, games: [...AUTO_DEFAULTS.games], enabled: !!autopilot },
+    },
+    timer: null, // countdown of the autopilot (see autopilot.js)
     status: 'lobby', // lobby | running | ended
     phase: 'lobby', // lobby | day | city_vote | night | ended
     day: 0,
@@ -50,7 +55,7 @@ export function createGame({ name, mafiaCount = 2, revealRoles = true }, existin
   };
 }
 
-export function addPlayer(g, nickRaw) {
+export function addPlayer(g, nickRaw, { isHost = false } = {}) {
   if (g.status !== 'lobby') fail('Gra już trwa – nie można dołączyć.');
   const nickName = String(nickRaw || '').trim().slice(0, 20);
   if (nickName.length < 2) fail('Nick musi mieć co najmniej 2 znaki.');
@@ -61,6 +66,7 @@ export function addPlayer(g, nickRaw) {
     id: uid(6),
     token: uid(24),
     nick: nickName,
+    isHost: !!isHost, // plays like everyone else, plus spoiler-free host controls in the player app
     role: null,
     alive: true,
     revealedRole: null,
@@ -82,6 +88,13 @@ export function kickPlayer(g, playerId) {
   if (g.status !== 'lobby') fail('Usuwać graczy można tylko w poczekalni. W trakcie gry użyj eliminacji.');
   g.players = g.players.filter((x) => x.id !== playerId);
   pushFeed(g, `${p.nick} opuszcza grę.`, 'leave');
+}
+
+/** Toggles spoiler-free host controls for a player (the host can play too). */
+export function setHost(g, playerId, isHost) {
+  const p = getPlayer(g, playerId);
+  if (!p) fail('Nie ma takiego gracza.');
+  p.isHost = !!isHost;
 }
 
 export function updateSettings(g, { mafiaCount, revealRoles, name }) {

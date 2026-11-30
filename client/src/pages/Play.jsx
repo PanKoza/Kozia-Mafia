@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import DarkVeil from '../components/bits/DarkVeil.jsx';
+import Countdown from '../components/Countdown.jsx';
 import Icon from '../components/Icon.jsx';
 import { GoatMark } from '../components/Logo.jsx';
 import { Spinner, useToast } from '../components/ui.jsx';
@@ -11,6 +12,7 @@ import { flags, session } from '../lib/storage.js';
 import { useGame } from '../lib/useGame.js';
 import EndScreen from '../player/EndScreen.jsx';
 import FeedTab from '../player/FeedTab.jsx';
+import { HostSheet } from '../player/HostPanel.jsx';
 import GameTab from '../player/GameTab.jsx';
 import Lobby from '../player/Lobby.jsx';
 import MafiaTab from '../player/MafiaTab.jsx';
@@ -47,7 +49,7 @@ export default function Play() {
   );
 
   const auth = useMemo(() => (sess?.token ? { token: sess.token } : null), [sess?.token]);
-  const { state, connected, gone, act, emitRaw } = useGame(code, auth, { onNotify });
+  const { state, connected, gone, act, hostAct, emitRaw } = useGame(code, auth, { onNotify });
 
   if (!sess?.token) return <Navigate to={`/join/${code}`} replace />;
 
@@ -76,11 +78,11 @@ export default function Play() {
     return (
       <>
         <ConnectionBar connected={connected} />
-        <Lobby state={state} emitRaw={emitRaw} />
+        <Lobby state={state} emitRaw={emitRaw} hostAct={hostAct} />
       </>
     );
 
-  return <PlayerApp code={code} state={state} act={act} connected={connected} toast={toast} />;
+  return <PlayerApp code={code} state={state} act={act} hostAct={hostAct} connected={connected} toast={toast} />;
 }
 
 function ConnectionBar({ connected }) {
@@ -92,12 +94,13 @@ function ConnectionBar({ connected }) {
   );
 }
 
-function PlayerApp({ code, state, act, connected, toast }) {
+function PlayerApp({ code, state, act, hostAct, connected, toast }) {
   const { me, game } = state;
   const onboardKey = `onboard:${code}:${me.id}`;
   const [onboarded, setOnboarded] = useState(() => flags.get(onboardKey));
   const [tab, setTab] = useState('game');
   const [splash, setSplash] = useState(null);
+  const [hostOpen, setHostOpen] = useState(false);
   const mainRef = useRef(null);
   const navRef = useRef(null);
 
@@ -192,8 +195,19 @@ function PlayerApp({ code, state, act, connected, toast }) {
           </div>
           {state.minigame && <span className="stamp !text-[10px] !border-2 text-gold rotate-[4deg]">Mini-gra</span>}
           {!me.alive && <Icon name="skull" size={20} className="text-blood-light" />}
+          {me.isHost && (
+            <button onClick={() => setHostOpen(true)} className="w-9 h-9 -mr-1 flex items-center justify-center rounded-full border border-gold/50 text-gold" aria-label="Panel hosta">
+              <Icon name="crown" size={18} />
+            </button>
+          )}
         </div>
+        {game.timer && (
+          <div className="max-w-md mx-auto px-4 pb-2 -mt-1">
+            <Countdown timer={game.timer} serverTime={state.serverTime} compact />
+          </div>
+        )}
       </header>
+      {me.isHost && <HostSheet state={state} hostAct={hostAct} open={hostOpen} onClose={() => setHostOpen(false)} />}
 
       <main ref={mainRef} className="relative z-10 flex-1 w-full max-w-md mx-auto px-4 pt-5 pb-32">
         {tab === 'game' && <GameTab state={state} act={act} />}

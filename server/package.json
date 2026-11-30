@@ -11,7 +11,7 @@
     "dev": "node --watch src/index.js",
     "start": "node --max-old-space-size=400 src/index.js",
     "vapid": "web-push generate-vapid-keys",
-    "test": "node src/game/selftest.js && node src/game/pokertest.js"
+    "test": "node src/game/selftest.js && node src/game/pokertest.js && node src/game/autopilottest.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

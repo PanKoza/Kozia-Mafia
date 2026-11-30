@@ -1,3 +1,4 @@
+import { timerView } from './autopilot.js';
 import { CARDS } from './constants.js';
 import { sellersOf } from './minigames.js';
 import { seatView } from './blackjack.js';
@@ -21,6 +22,7 @@ export function playerView(g, p) {
     id: x.id,
     nick: x.nick,
     alive: x.alive,
+    isHost: !!x.isHost,
     role: ended ? x.role : x.revealedRole || (isMafia && x.role === 'mafia' ? 'mafia' : null),
   }));
 
@@ -53,6 +55,7 @@ export function playerView(g, p) {
       isBodyguard: g.bodyguardId === p.id,
       isSheriff: g.sheriffId === p.id,
       isMedic: g.medicId === p.id,
+      isHost: !!p.isHost,
       sheriffUsedToday: p.sheriffLastDay === g.day,
       inbox: p.inbox.slice(-50),
     },
@@ -71,7 +74,11 @@ export function playerView(g, p) {
       awardedCards: g.awardedCards,
       feed: g.feed.slice(-80),
       lastVote: g.lastVote,
+      timer: timerView(g),
+      autopilot: !!g.settings.auto?.enabled,
     },
+    // Host-player gets the lobby essentials and the autopilot settings – never anything secret.
+    host: p.isHost ? { password: g.password, settings: g.settings } : null,
     players,
     vote,
     night,
@@ -243,6 +250,7 @@ export function adminView(g) {
   return {
     serverTime: Date.now(),
     ...rest,
+    timer: timerView(g),
     players: g.players.map(({ pushSubs, ...pl }) => ({ ...pl, hasPush: pushSubs.length > 0 })),
   };
 }

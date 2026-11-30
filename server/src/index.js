@@ -6,6 +6,7 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import { Server } from 'socket.io';
 
+import { autopilotTick, ensureAuto, updateAutoSettings } from './game/autopilot.js';
 import * as E from './game/engine.js';
 import * as M from './game/minigames.js';
 import { GameError } from './game/util.js';
@@ -79,7 +80,11 @@ const requireAdmin = (req, res, next) => {
   next();
 };
 
-const findGame = (code) => games.get(String(code || '').toUpperCase());
+const findGame = (code) => {
+  const g = games.get(String(code || '').toUpperCase());
+  if (g) ensureAuto(g); // games saved before the autopilot existed
+  return g;
+};
 const room = (code) => `g:${code}`;
 
 /** Push the fresh, personalised state to every socket of the game + deliver notifications. */
@@ -141,7 +146,18 @@ function scheduleBroadcast(g) {
   );
 }
 
+/** Lets the autopilot react right away (e.g. start a countdown) – errors never break the action itself. */
+function tick(g, opts) {
+  try {
+    return autopilotTick(g, opts);
+  } catch (e) {
+    console.error('Błąd autopilota', g.code, e);
+    return false;
+  }
+}
+
 function commit(g) {
+  tick(g);
   g.updatedAt = Date.now();
   saveGame(g);
   scheduleBroadcast(g);
@@ -165,9 +181,9 @@ app.get('/api/admin/games', requireAdmin, (_req, res) => {
 });
 
 app.post('/api/admin/games', requireAdmin, (req, res) => {
-  const { name, password, mafiaCount, revealRoles = true } = req.body || {};
+  const { name, password, mafiaCount, revealRoles = true, autopilot = true } = req.body || {};
   if (!password || String(password).length < 3) return res.status(400).json({ error: 'Hasło do gry musi mieć min. 3 znaki.' });
-  const g = E.createGame({ name, mafiaCount, revealRoles }, new Set(games.keys()));
+  const g = E.createGame({ name, mafiaCount, revealRoles, autopilot }, new Set(games.keys()));
   g.password = String(password).slice(0, 40);
   games.set(g.code, g);
   saveGame(g);
@@ -182,6 +198,23 @@ app.delete('/api/admin/games/:code', requireAdmin, async (req, res) => {
   pendingBroadcasts.delete(g.code);
   await deleteGame(g.code);
   res.json({ ok: true });
+});
+
+/** The host joins their own game as a player (gets a normal player session with host controls). */
+app.post('/api/admin/games/:code/host-join', requireAdmin, async (req, res) => {
+  const g = findGame(req.params.code);
+  if (!g) return res.status(404).json({ error: 'Nie ma takiej gry.' });
+  const wanted = String(req.body?.nick ?? '').trim().toLowerCase();
+  // Same host nick again (e.g. another device or cleared browser) → the same seat.
+  let p = g.players.find((x) => x.isHost && (!wanted || x.nick.toLowerCase() === wanted));
+  try {
+    if (!p) p = E.addPlayer(g, req.body?.nick, { isHost: true });
+  } catch (e) {
+    if (e instanceof GameError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+  commit(g);
+  res.json({ token: p.token, playerId: p.id, code: g.code, nick: p.nick });
 });
 
 app.get('/api/games/:code', (req, res) => {
@@ -256,6 +289,24 @@ const ADMIN_ACTIONS = {
   },
   end_game: (g, a) => E.endGame(g, a.winner ?? null),
   announce: (g, a) => E.announce(g, a.text),
+  set_host: (g, a) => E.setHost(g, a.playerId, a.isHost),
+  auto_settings: (g, a) => updateAutoSettings(g, a.settings),
+  auto_skip: (g) => autopilotTick(g, { force: true }),
+};
+
+/**
+ * What a host who also plays may do from the player app. Only actions that reveal nothing secret
+ * and don't let them tip the game: lobby, autopilot, skipping a countdown, announcements, aborting.
+ */
+const HOST_ACTIONS = {
+  start: ADMIN_ACTIONS.start,
+  settings: ADMIN_ACTIONS.settings,
+  kick: ADMIN_ACTIONS.kick,
+  auto_settings: ADMIN_ACTIONS.auto_settings,
+  auto_skip: ADMIN_ACTIONS.auto_skip,
+  announce: ADMIN_ACTIONS.announce,
+  minigame_close: ADMIN_ACTIONS.minigame_close,
+  end_game: (g) => E.endGame(g, null),
 };
 
 io.on('connection', (socket) => {
@@ -310,6 +361,23 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('host', async ({ type, ...payload } = {}, ack = () => {}) => {
+    const g = findGame(socket.data?.code);
+    const p = g?.players.find((x) => x.id === socket.data.playerId);
+    if (!p?.isHost) return ack({ error: 'Tylko host może to zrobić.' });
+    const fn = HOST_ACTIONS[type];
+    if (!fn) return ack({ error: 'Nieznana akcja.' });
+    try {
+      fn(g, payload);
+      ack({ ok: true });
+      await commit(g);
+    } catch (e) {
+      if (e instanceof GameError) return ack({ error: e.message });
+      console.error(e);
+      ack({ error: 'Błąd serwera.' });
+    }
+  });
+
   socket.on('admin', async ({ type, ...payload } = {}, ack = () => {}) => {
     const g = findGame(socket.data?.code);
     if (!g || !socket.data.admin) return ack({ error: 'Brak autoryzacji.' });
@@ -331,6 +399,21 @@ io.on('connection', (socket) => {
 
 initPush(process.env);
 server.listen(PORT, () => console.log(`🐐 Kozia Mafia server na porcie ${PORT}`));
+
+// Autopilot: every second, move running games whose countdown has run out.
+setInterval(() => {
+  const now = Date.now();
+  for (const g of games.values()) {
+    if (g.status !== 'running') continue;
+    ensureAuto(g);
+    if (!g.settings.auto.enabled && !g.timer) continue;
+    if (tick(g, { now })) {
+      g.updatedAt = now;
+      saveGame(g);
+      scheduleBroadcast(g);
+    }
+  }
+}, 1000).unref();
 
 // Abandoned games are dropped from RAM and the database (see GAME_TTL_DAYS).
 setInterval(() => cleanupStaleGames().catch((e) => console.error('Błąd sprzątania gier', e)), 6 * 60 * 60 * 1000).unref();

@@ -5,7 +5,9 @@ import { GoatMark } from '../components/Logo.jsx';
 import { Badge, Button, Label, Modal, Panel, Spinner, Title, useAction, useToast } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
 import { CARD_INFO, PHASE_LABEL, SPECIAL } from '../lib/labels.js';
-import { adminAuth } from '../lib/storage.js';
+import { adminAuth, session } from '../lib/storage.js';
+import AutoSettings from '../components/AutoSettings.jsx';
+import Countdown from '../components/Countdown.jsx';
 import { useGame } from '../lib/useGame.js';
 import MinigameAdmin from './MinigameAdmin.jsx';
 import Icon from '../components/Icon.jsx';
@@ -46,6 +48,7 @@ function Control({ g, act, connected }) {
   const [announce, setAnnounce] = useState('');
 
   const ask = (text, onYes) => setConfirm({ text, onYes });
+  const hostPlayer = g.players.find((p) => p.isHost);
   const inviteUrl = `${window.location.origin}/join/${g.code}`;
   const nick = (id) => g.players.find((p) => p.id === id)?.nick ?? '—';
   const alive = g.players.filter((p) => p.alive);
@@ -104,6 +107,8 @@ function Control({ g, act, connected }) {
               </div>
             </Panel>
 
+            <HostJoin g={g} hostPlayer={hostPlayer} />
+
             <Panel>
               <div className="flex items-center justify-between">
                 <Label>Liczba mafiozów</Label>
@@ -132,6 +137,7 @@ function Control({ g, act, connected }) {
               <div className="flex flex-wrap gap-2">
                 {g.players.map((p) => (
                   <span key={p.id} className="inline-flex items-center gap-2 rounded-full bg-ink border border-cream/20 pl-3 pr-1 py-1 text-sm">
+                    {p.isHost && <span title="Host (gra)" className="text-gold"><Icon name="crown" size={13} /></span>}
                     {p.nick}
                     {p.hasPush && <span title="Powiadomienia włączone" className="text-gold"><Icon name="bell" size={13} /></span>}
                     <button className="w-6 h-6 rounded-full bg-blood/40 text-xs" onClick={() => ask(`Usunąć gracza ${p.nick}?`, () => run('kick', { playerId: p.id }))}>
@@ -140,6 +146,11 @@ function Control({ g, act, connected }) {
                   </span>
                 ))}
               </div>
+            </Panel>
+
+            <Panel>
+              <Label className="mb-3">Autopilot</Label>
+              <AutoSettings auto={g.settings.auto} onChange={(patch) => run('auto_settings', { settings: patch })} />
             </Panel>
 
             <Button className="w-full text-xl py-4" busy={busy} onClick={() => ask(`Rozpocząć grę? ${g.players.length} graczy, ${g.settings.mafiaCount} mafiozów. Role zostaną wylosowane.`, () => run('start', {}, 'Gra rozpoczęta!'))}>
@@ -151,6 +162,17 @@ function Control({ g, act, connected }) {
         {/* ---------------- RUNNING ---------------- */}
         {g.status === 'running' && (
           <>
+            {hostPlayer && (
+              <div className="rounded-[4px] border border-gold/40 bg-gold/10 px-4 py-3 text-sm flex gap-3">
+                <Icon name="crown" size={18} className="text-gold shrink-0 mt-0.5" />
+                <span>
+                  {hostPlayer.nick} gra jako host. Ten panel pokazuje role i głosy – grając, korzystaj z aplikacji gracza (korona w nagłówku), a tu zaglądaj tylko w awarii.
+                </span>
+              </div>
+            )}
+
+            <AutopilotAdmin g={g} run={run} busy={busy} />
+
             <div className="grid grid-cols-3 gap-2">
               <Stat label="Żywi" value={alive.length} />
               <Stat label="Mafia" value={aliveMafia} tone="text-blood-light" />
@@ -478,6 +500,7 @@ function PlayersAdmin({ g, run, ask }) {
           <button key={x.id} onClick={() => setSel(x.id)} className={`w-full flex items-center gap-2 rounded-[3px] px-3 py-2 text-left ${x.alive ? 'bg-ink' : 'bg-ink/40 opacity-60'}`}>
             <span className={`w-2 h-2 rounded-full ${x.role === 'mafia' ? 'bg-blood-light' : 'bg-cream'}`} />
             <span className={`flex-1 truncate ${x.alive ? '' : 'line-through'}`}>{x.nick}</span>
+            {x.isHost && <span className="text-gold" title="Host"><Icon name="crown" size={15} /></span>}
             {g.sheriffId === x.id && <span className="text-gold"><Icon name="badge" size={15} /></span>}
             {g.bodyguardId === x.id && <span className="text-gold"><Icon name="hand" size={15} /></span>}
             {g.medicId === x.id && <span className={g.medicUsed ? 'text-cream/30' : 'text-gold'}><Icon name="medic" size={15} /></span>}
@@ -534,6 +557,9 @@ function PlayersAdmin({ g, run, ask }) {
               <Button variant="gold" className="text-sm col-span-2" disabled={!p.alive} onClick={() => run('set_role', { role: 'medic', playerId: g.medicId === p.id ? null : p.id })}>
                 {g.medicId === p.id ? 'Odbierz Medyka' : `Daj Medyka${g.medicUsed ? ' (wskrzeszenie zużyte)' : ''}`}
               </Button>
+              <Button variant="ghost" className="text-sm col-span-2" onClick={() => run('set_host', { playerId: p.id, isHost: !p.isHost })}>
+                <Icon name="crown" size={16} /> {p.isHost ? 'Odbierz panel hosta w aplikacji' : 'Daj panel hosta w aplikacji'}
+              </Button>
             </div>
             <Label className="mt-5 mb-2">Przyznaj kartę ręcznie</Label>
             <div className="grid grid-cols-4 gap-2">
@@ -547,6 +573,73 @@ function PlayersAdmin({ g, run, ask }) {
           </>
         )}
       </Modal>
+    </Panel>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Autopilot & host as a player                                        */
+/* ------------------------------------------------------------------ */
+
+function AutopilotAdmin({ g, run, busy }) {
+  const auto = g.settings.auto;
+  return (
+    <Panel>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <Label>Autopilot</Label>
+        {g.timer ? <Countdown timer={g.timer} serverTime={g.serverTime} /> : <span className="text-xs text-cream/40">{auto?.enabled ? 'brak odliczania' : 'wyłączony'}</span>}
+      </div>
+      <Button variant="gold" className="w-full mb-4" icon="arrow" busy={busy} onClick={() => run('auto_skip').catch(() => {})}>
+        Dalej teraz
+      </Button>
+      <AutoSettings auto={auto} onChange={(patch) => run('auto_settings', { settings: patch })} />
+    </Panel>
+  );
+}
+
+/** The host plays too: creates (or reuses) their player seat and opens the player app on this device. */
+function HostJoin({ g, hostPlayer }) {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [nick, setNick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const join = async () => {
+    setBusy(true);
+    try {
+      const res = await api(`/admin/games/${g.code}/host-join`, { method: 'POST', admin: true, body: { nick: hostPlayer ? hostPlayer.nick : nick } });
+      session.set(g.code, { code: g.code, token: res.token, playerId: res.playerId, nick: res.nick });
+      navigate(`/play/${g.code}`);
+    } catch (e) {
+      toast(e.message, 'error');
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel className="!border-gold/40">
+      <Label className="mb-2">
+        <span className="text-gold inline-flex items-center gap-2">
+          <Icon name="crown" size={14} /> Host też gra
+        </span>
+      </Label>
+      {hostPlayer ? (
+        <p className="text-sm text-cream/70">
+          Grasz jako <b>{hostPlayer.nick}</b>. Otwórz aplikację gracza na tym urządzeniu – grę rozpoczniesz stamtąd (korona = panel hosta bez spoilerów).
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-cream/60">Dołącz jako zwykły gracz z losową rolą. Grę poprowadzisz z aplikacji gracza – bez podglądu ról.</p>
+          <input
+            value={nick}
+            onChange={(e) => setNick(e.target.value)}
+            placeholder="Twój nick"
+            maxLength={20}
+            className="w-full mt-3 rounded-[3px] bg-ink border border-cream/15 px-3 py-2 outline-none"
+          />
+        </>
+      )}
+      <Button className="w-full mt-3" icon="play" busy={busy} disabled={!hostPlayer && nick.trim().length < 2} onClick={join}>
+        {hostPlayer ? 'Otwórz aplikację gracza' : 'Dołącz jako gracz'}
+      </Button>
     </Panel>
   );
 }

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { GoatMark } from '../components/Logo.jsx';
 import { Badge, Button, Input, Label, Panel, Spinner, useToast } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
-import { adminAuth } from '../lib/storage.js';
+import { adminAuth, session } from '../lib/storage.js';
 
 const STATUS = { lobby: ['Poczekalnia', 'gold'], running: ['W toku', 'red'], ended: ['Zakończona', 'dark'] };
 
@@ -47,7 +47,8 @@ function Login({ onLogin }) {
 
 function Dashboard({ onLogout }) {
   const [games, setGames] = useState(null);
-  const [form, setForm] = useState({ name: 'Kozia Mafia – Domek w górach', password: '', mafiaCount: 2, revealRoles: true });
+  const [form, setForm] = useState({ name: 'Kozia Mafia – Domek w górach', password: '', mafiaCount: 2, revealRoles: true, autopilot: true });
+  const [hostNick, setHostNick] = useState('');
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const navigate = useNavigate();
@@ -69,7 +70,16 @@ function Dashboard({ onLogout }) {
     setBusy(true);
     try {
       const g = await api('/admin/games', { method: 'POST', admin: true, body: form });
-      navigate(`/admin/game/${g.code}`);
+      if (!hostNick.trim()) return navigate(`/admin/game/${g.code}`);
+      // The host plays too → straight to the player app (lobby with host controls).
+      try {
+        const res = await api(`/admin/games/${g.code}/host-join`, { method: 'POST', admin: true, body: { nick: hostNick } });
+        session.set(g.code, { code: g.code, token: res.token, playerId: res.playerId, nick: res.nick });
+        navigate(`/play/${g.code}`);
+      } catch (err) {
+        toast(`Gra utworzona, ale nie udało się dołączyć: ${err.message}`, 'error');
+        navigate(`/admin/game/${g.code}`);
+      }
     } catch (err) {
       toast(err.message, 'error');
       setBusy(false);
@@ -110,6 +120,11 @@ function Dashboard({ onLogout }) {
             <input type="checkbox" className="w-5 h-5 accent-blood" checked={form.revealRoles} onChange={(e) => setForm({ ...form, revealRoles: e.target.checked })} />
             <span className="text-sm">Ujawniaj rolę gracza po jego eliminacji</span>
           </label>
+          <label className="flex items-center gap-3">
+            <input type="checkbox" className="w-5 h-5 accent-blood" checked={form.autopilot} onChange={(e) => setForm({ ...form, autopilot: e.target.checked })} />
+            <span className="text-sm">Autopilot – fazy i mini-gry przełączają się same (czasy ustawisz później)</span>
+          </label>
+          <Input label="Ja też gram – mój nick (zostaw puste, jeśli tylko prowadzisz)" value={hostNick} onChange={(e) => setHostNick(e.target.value)} maxLength={20} />
           <Button type="submit" className="w-full" busy={busy}>
             Utwórz grę
           </Button>

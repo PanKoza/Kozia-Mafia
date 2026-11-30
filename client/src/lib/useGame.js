@@ -56,21 +56,24 @@ export function useGame(code, auth, { onNotify } = {}) {
   }, [code, authKey]);
 
   /** Emits an action; resolves with result or rejects with a Polish error message. */
-  const act = useCallback(
-    (type, payload = {}) =>
+  const send = useCallback(
+    (event, type, payload = {}) =>
       new Promise((resolve, reject) => {
         const s = socketRef.current;
         if (!s?.connected) return reject(new Error('Brak połączenia – poczekaj chwilę.'));
-        s.timeout(8000).emit(isAdmin ? 'admin' : 'action', { type, ...payload }, (err, res) => {
+        s.timeout(8000).emit(event, { type, ...payload }, (err, res) => {
           if (err) return reject(new Error('Serwer nie odpowiada.'));
           if (res?.error) return reject(new Error(res.error));
           resolve(res?.result);
         });
       }),
-    [isAdmin]
+    []
   );
+  const act = useCallback((type, payload) => send(isAdmin ? 'admin' : 'action', type, payload), [send, isAdmin]);
+  /** Spoiler-free host controls for a host who also plays. */
+  const hostAct = useCallback((type, payload) => send('host', type, payload), [send]);
 
   const emitRaw = useCallback((event, data) => socketRef.current?.emit(event, data), []);
 
-  return { state, connected, gone, act, emitRaw };
+  return { state, connected, gone, act, hostAct, emitRaw };
 }

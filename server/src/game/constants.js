@@ -67,3 +67,23 @@ export const FRUITS = [
 
 export const MARKET_ROUNDS = 4;
 export const CARD_VALUES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]; // 11=J 12=Q 13=K 14=A
+
+/** Autopilot (automatyczny postęp gry) – domyślne czasy w sekundach. */
+export const AUTO_DEFAULTS = {
+  enabled: true,
+  perDay: 1, // mini-gier dziennie
+  morning: 60, // poranek – przerwa przed mini-grą
+  discussion: 180, // dyskusja przed obradami
+  vote: 120, // obrady miasta
+  voteResult: 20, // wyniki obrad, potem zapada noc
+  night: 90,
+  negotiation: 90, // negocjacje w mini-grach
+  decision: 60, // tajne decyzje / runda Wojny / zakłady
+  result: 12, // pokazanie wyników rundy
+  turn: 30, // tura w Wyścigu / ruch w Pokerze
+  skill: 150, // gry zręcznościowe (jedna próba)
+  casino: 480, // Poker i Blackjack
+  nomination: 60, // zwycięzca wybiera, kogo nominuje
+  games: ['war', 'market', 'race', ...Object.keys(CARDS)],
+};
+

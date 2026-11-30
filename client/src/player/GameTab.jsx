@@ -61,7 +61,7 @@ function Day({ state }) {
           </div>
           <Icon name="sun" size={40} stroke={1.3} className="text-ink/70 mt-1" />
         </div>
-        <p className="font-mono text-[13px] text-ink/70 mt-3 leading-snug">Rozmawiajcie, obserwujcie, zawierajcie sojusze. Host wkrótce ogłosi mini-grę lub obrady.</p>
+        <p className="font-mono text-[13px] text-ink/70 mt-3 leading-snug">Rozmawiajcie, obserwujcie, zawierajcie sojusze. {game.timer ? 'Licznik u góry pokazuje, co i kiedy będzie dalej.' : 'Host wkrótce ogłosi mini-grę lub obrady.'}</p>
         {deaths.length > 0 && (
           <div className="mt-4 border-t border-ink/25 pt-3 space-y-1.5">
             {deaths.map((f) => (

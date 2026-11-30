@@ -4,9 +4,10 @@ import Icon from '../components/Icon.jsx';
 import { GoatMark } from '../components/Logo.jsx';
 import { Num, Rule } from '../components/ui.jsx';
 import { gsap, useGSAP } from '../lib/motion.js';
+import { HostLobby } from './HostPanel.jsx';
 import NotifyPrompt from './NotifyPrompt.jsx';
 
-export default function Lobby({ state, emitRaw }) {
+export default function Lobby({ state, emitRaw, hostAct }) {
   const { me, players, game } = state;
   const scope = useRef(null);
   const listRef = useRef(null);
@@ -57,10 +58,16 @@ export default function Lobby({ state, emitRaw }) {
           <div data-in className="kicker text-cream/45 mt-4">{game.name}</div>
           <SplitText text={`Witaj, ${me.nick}.`} tag="h1" className="font-display text-[2.6rem] leading-none mt-2" splitType="chars" effect="rise" delay={30} trigger="load" />
           <p data-in className="mt-3 font-mono text-sm text-cream/60 max-w-[18rem]">
-            Rozgość się. Gdy wszyscy dotrą, host zamknie drzwi i rozda role
+            {me.isHost ? 'Zaproś gości. Gdy wszyscy dotrą, zamknij drzwi i rozdaj role – grasz razem z nimi' : 'Rozgość się. Gdy wszyscy dotrą, host zamknie drzwi i rozda role'}
             <span className="animate-blink">_</span>
           </p>
         </div>
+
+        {state.host && (
+          <div data-in className="mt-8">
+            <HostLobby state={state} hostAct={hostAct} />
+          </div>
+        )}
 
         <div data-in>
           <NotifyPrompt emitRaw={emitRaw} className="mt-8" />
@@ -83,6 +90,7 @@ export default function Lobby({ state, emitRaw }) {
             >
               <span className="font-mono text-xs text-cream/30 w-6">{String(i + 1).padStart(2, '0')}</span>
               <span className="font-display text-xl flex-1 truncate">{p.nick}</span>
+              {p.isHost && <Icon name="crown" size={15} className="text-gold/70" />}
               {p.id === me.id ? <span className="kicker !text-[9px]">To Ty</span> : <Icon name="fedora" size={18} className="text-cream/25" />}
             </li>
           ))}
