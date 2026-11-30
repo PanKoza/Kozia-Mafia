@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Label, Panel, PlayerPicker, Title } from '../components/ui.jsx';
-import { CARD_INFO, cardLabel, FRUIT_INFO, SPECIAL } from '../lib/labels.js';
+import { ANIMAL_INFO, ANIMALS, CARD_INFO, cardLabel, FRUIT_INFO, SPECIAL } from '../lib/labels.js';
 
 export default function MinigameAdmin({ g, run, busy, ask }) {
   const mg = g.minigame;
@@ -8,7 +8,7 @@ export default function MinigameAdmin({ g, run, busy, ask }) {
   const [nominee, setNominee] = useState(null);
 
   const title =
-    mg.type === 'war' ? 'Wojna' : mg.type === 'market' ? 'Targ' : CARD_INFO[mg.card].game;
+    mg.type === 'war' ? 'Wojna' : mg.type === 'market' ? 'Targ' : mg.type === 'race' ? 'Wyścig' : CARD_INFO[mg.card].game;
 
   const advanceLabel = (() => {
     if (mg.type === 'skill') return mg.stage === 'playing' ? 'Zakończ i wyłoń zwycięzcę' : null;
@@ -17,6 +17,16 @@ export default function MinigameAdmin({ g, run, busy, ask }) {
       if (mg.stage === 'negotiation') return 'Rozpocznij rundę 1';
       if (mg.stage === 'round') return 'Wymuś koniec rundy';
       if (mg.stage === 'round_result') return mg.round >= mg.totalRounds ? 'Ogłoś zwycięzcę' : `Rozpocznij rundę ${mg.round + 1}`;
+    }
+    if (mg.type === 'trust') {
+      if (mg.stage === 'negotiation') return `Otwórz tajne decyzje (runda ${mg.round})`;
+      if (mg.stage === 'deciding') return `Zamknij decyzje i pokaż wyniki (${Object.keys(mg.choices).length}/${mg.pairs.length * 2})`;
+      if (mg.stage === 'results') return mg.round >= mg.totalRounds ? 'Zakończ i przyznaj kartę' : `Wylosuj pary – runda ${mg.round + 1}`;
+    }
+    if (mg.type === 'race') {
+      if (mg.stage === 'betting') return `Zamknij zakłady i start (${Object.keys(mg.bets).length}/${mg.participants.length} obstawiło)`;
+      if (mg.stage === 'turns') return `Pomiń turę: ${nick(mg.turn?.playerId)}`;
+      if (mg.stage === 'round_result') return `Rozpocznij rundę ${mg.round + 1}`;
     }
     if (mg.type === 'market') {
       if (mg.stage === 'negotiation') return `Otwórz konfesjonał (runda ${mg.round})`;
@@ -92,6 +102,12 @@ export default function MinigameAdmin({ g, run, busy, ask }) {
           {mg.secretFruits.length > 0 && <div className="mt-2">Utajnione w tej rundzie: {mg.secretFruits.map((f) => FRUIT_INFO[f].emoji).join(' ')}</div>}
         </div>
       )}
+
+      {/* TRUST details */}
+      {mg.type === 'trust' && <TrustAdmin mg={mg} nick={nick} />}
+
+      {/* RACE details */}
+      {mg.type === 'race' && <RaceAdmin mg={mg} nick={nick} run={run} busy={busy} />}
 
       {/* SKILL details */}
       {mg.type === 'skill' && (
@@ -172,5 +188,102 @@ export default function MinigameAdmin({ g, run, busy, ask }) {
         </Button>
       </div>
     </Panel>
+  );
+}
+
+const AE = (a) => ANIMAL_INFO[a].emoji;
+const STEP = { decide: 'decyduje', placing: 'rozkłada żetony' };
+
+function RaceAdmin({ mg, nick, run, busy }) {
+  const turn = mg.turn;
+  return (
+    <div className="mt-4 text-sm space-y-3">
+      <div className="font-semibold">
+        Runda {mg.round || '—'} · pozycje: {ANIMALS.map((a) => `${AE(a)}${mg.positions[a]}`).join('  ')} (meta za polem 12)
+      </div>
+
+      {turn && (
+        <div className="bg-white/50 rounded-lg px-2 py-1.5">
+          Tura: <b>{nick(turn.playerId)}</b> – {STEP[turn.step]}
+          {turn.drawn && turn.step === 'placing' && <> · wylosował(a): {turn.drawn.map(AE).join(' ')}</>}
+          {mg.passedId && <span className="opacity-60"> · spasował(a): {nick(mg.passedId)}</span>}
+        </div>
+      )}
+
+      {mg.stage !== 'betting' && (
+        <div className="grid grid-cols-3 gap-1">
+          {[1, 2, 3].map((f) => (
+            <div key={f} className="bg-white/50 rounded-lg px-2 py-1">
+              <b>Pole {f}</b>
+              <div>
+                {Object.entries(mg.board[f])
+                  .filter(([, n]) => n > 0)
+                  .map(([a, n]) => `${AE(a)}${n}`)
+                  .join(' ') || '—'}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-1">
+        {mg.participants.map((id) => (
+          <div key={id} className="bg-white/50 rounded-lg px-2 py-1 flex justify-between">
+            <span>
+              {nick(id)} {mg.bets[id]?.map(AE).join('') ?? '…'}
+            </span>
+            <b>{mg.ranking[id]}</b>
+          </div>
+        ))}
+      </div>
+      {mg.pool && <div className="text-xs opacity-70">Pula ruchu: {ANIMALS.map((a) => `${AE(a)}${mg.pool[a]}`).join('  ')}</div>}
+      {mg.final && (
+        <div className="font-semibold">
+          Meta: {mg.final.standings.map((a, i) => `${i + 1}. ${AE(a)}`).join('  ')} · kandydat do eliminacji: {mg.final.candidates.map(nick).join(', ')}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const TC = { coop: '🤝', betray: '🔪' };
+
+function TrustAdmin({ mg, nick }) {
+  return (
+    <div className="mt-4 text-sm space-y-3">
+      <div className="font-semibold">
+        Runda {mg.round}/{mg.totalRounds}
+        {mg.round === mg.totalRounds && ' · stawka x2'}
+        {mg.byeId && ` · pauzuje: ${nick(mg.byeId)}`}
+      </div>
+      <div className="space-y-1">
+        {mg.pairs.map((p, i) => {
+          const r = p.result;
+          const ch = (id, side) => (r ? `${TC[r[side]]}${r[`auto${side.toUpperCase()}`] ? '(auto)' : ''} +${r[`p${side}`]}` : mg.choices[id] ? `${TC[mg.choices[id]]}${mg.doubled[id] ? 'x2' : ''}` : '…');
+          return (
+            <div key={i} className="flex justify-between gap-2 bg-white/50 rounded-lg px-2 py-1">
+              <span>
+                {nick(p.a)} {ch(p.a, 'a')}
+              </span>
+              <span>
+                {ch(p.b, 'b')} {nick(p.b)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div>
+        {Object.entries(mg.scores)
+          .sort((a, b) => b[1] - a[1])
+          .map(([id, s]) => (
+            <span key={id} className="inline-block mr-3">
+              {nick(id)}: <b>{s}</b>
+              {!mg.tokens[id] && <span className="opacity-50"> (VB)</span>}
+            </span>
+          ))}
+      </div>
+      {mg.stage === 'finished' && <div className="font-semibold">Kartę otrzymał(a): {mg.winnerId ? nick(mg.winnerId) : 'nikt'}</div>}
+      <p className="text-[11px] opacity-60">Gracze widzą tylko wynik własnej pary i liczbę zdrad w rundzie. Sumy punktów są tajne.</p>
+    </div>
   );
 }

@@ -4,12 +4,20 @@ import { Button, GameHeader, Panel, PlayerPicker, useAction } from '../../compon
 import { HAPTIC, vibrate } from '../../lib/haptics.js';
 import { SPECIAL } from '../../lib/labels.js';
 import MarketGame from './MarketGame.jsx';
+import RaceGame, { RaceSummary } from './RaceGame.jsx';
 import SkillGame from './SkillGame.jsx';
+import TrustGame from './TrustGame.jsx';
 import WarGame from './WarGame.jsx';
 
 export default function MinigameView({ state, act }) {
   const mg = state.minigame;
-  if (mg.stage === 'nomination' || (mg.stage === 'finished' && mg.type !== 'skill')) return <Nomination state={state} act={act} />;
+  if (mg.stage === 'nomination' || (mg.stage === 'finished' && mg.type !== 'skill' && mg.type !== 'trust'))
+    return (
+      <div className="space-y-4">
+        <Nomination state={state} act={act} />
+        {mg.type === 'race' && <RaceSummary state={state} />}
+      </div>
+    );
   if (!mg.participating && mg.stage !== 'finished')
     return (
       <Panel data-reveal className="text-center py-8">
@@ -20,6 +28,8 @@ export default function MinigameView({ state, act }) {
   if (mg.type === 'war') return <WarGame state={state} act={act} />;
   if (mg.type === 'market') return <MarketGame state={state} act={act} />;
   if (mg.type === 'skill') return <SkillGame state={state} act={act} />;
+  if (mg.type === 'race') return <RaceGame state={state} act={act} />;
+  if (mg.type === 'trust') return <TrustGame state={state} act={act} />;
   return null;
 }
 

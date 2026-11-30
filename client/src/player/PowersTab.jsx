@@ -14,6 +14,9 @@ export default function PowersTab({ state, act }) {
   const [selected, setSelected] = useState(null);
   const [result, setResult] = useState(null);
   const [confirmCard, setConfirmCard] = useState(null);
+  const [stealResult, setStealResult] = useState(null);
+  const [reviveOpen, setReviveOpen] = useState(false);
+  const [reviveSel, setReviveSel] = useState(null);
 
   const [run, busy] = useAction(async (type, payload) => {
     const res = await act(type, payload);
@@ -26,15 +29,20 @@ export default function PowersTab({ state, act }) {
       picker.kind === 'sheriff'
         ? await run('sheriff_check', { targetId: selected })
         : await run('use_card', { cardId: picker.card.id, targetId: selected });
+    const stealing = picker.card?.type === 'steal';
     setPicker(null);
     setSelected(null);
-    if (res) {
+    if (res && stealing) {
+      vibrate(res.stolenType ? HAPTIC.ok : HAPTIC.error);
+      setStealResult(res);
+    } else if (res) {
       vibrate(res.isMafia ? HAPTIC.dramatic : HAPTIC.ok);
       setResult(res);
     }
   };
 
   const others = state.players.filter((p) => p.alive && p.id !== me.id);
+  const dead = state.players.filter((p) => !p.alive);
 
   return (
     <div ref={scope} className="space-y-6">
@@ -50,7 +58,7 @@ export default function PowersTab({ state, act }) {
         </p>
       </div>
 
-      {(me.isSheriff || me.isBodyguard) && (
+      {(me.isSheriff || me.isBodyguard || me.isMedic) && (
         <section className="space-y-3">
           <Rule>Rola specjalna</Rule>
           {me.isSheriff && (
@@ -66,6 +74,28 @@ export default function PowersTab({ state, act }) {
               </div>
               <Button variant="gold" className="w-full mt-4" disabled={me.sheriffUsedToday || !me.alive} onClick={() => setPicker({ kind: 'sheriff' })} icon="lens">
                 {me.sheriffUsedToday ? 'Wróć jutro' : 'Przeprowadź śledztwo'}
+              </Button>
+            </Panel>
+          )}
+          {me.isMedic && (
+            <Panel data-reveal className="!border-gold/40">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-full border border-gold text-gold flex items-center justify-center">
+                  <Icon name="medic" size={24} />
+                </div>
+                <div className="flex-1">
+                  <div className="font-display text-2xl leading-none">Medyk</div>
+                  <p className="font-mono text-xs text-cream/60 mt-1.5">{SPECIAL.medic.desc}</p>
+                </div>
+              </div>
+              <Button
+                variant="gold"
+                className="w-full mt-4"
+                disabled={game.medicUsed || !me.alive || game.phase !== 'day' || dead.length === 0}
+                onClick={() => setReviveOpen(true)}
+                icon="medic"
+              >
+                {game.medicUsed ? 'Wskrzeszenie wykorzystane' : dead.length === 0 ? 'Nikt jeszcze nie zginął' : game.phase !== 'day' ? 'Wskrzeszasz w dzień' : 'Wskrześ gracza'}
               </Button>
             </Panel>
           )}
@@ -106,7 +136,7 @@ export default function PowersTab({ state, act }) {
                     <div className="font-display text-xl leading-tight mt-0.5">{info.full}</div>
                     <p className="font-mono text-[12px] opacity-75 mt-1.5 leading-snug">{info.desc}</p>
                     {!c.used && me.alive && (
-                      <Button className="mt-3 !py-2.5 !text-xs" onClick={() => (c.type === 'check' ? setPicker({ kind: 'card', card: c }) : setConfirmCard(c))}>
+                      <Button className="mt-3 !py-2.5 !text-xs" onClick={() => (c.type === 'check' || c.type === 'steal' ? setPicker({ kind: 'card', card: c }) : setConfirmCard(c))}>
                         Użyj karty
                       </Button>
                     )}
@@ -128,18 +158,33 @@ export default function PowersTab({ state, act }) {
             {me.effects.doubleVote && <li className="flex gap-2.5"><Icon name="double" size={17} className="text-gold" /> Podwójny głos w najbliższych obradach</li>}
             {me.effects.immunity && <li className="flex gap-2.5"><Icon name="shield" size={17} className="text-gold" /> Immunitet w najbliższych obradach</li>}
             {me.effects.mafiaShield && <li className="flex gap-2.5"><Icon name="vest" size={17} className="text-gold" /> Ochrona przed mafią najbliższej nocy</li>}
+            {me.effects.veto && <li className="flex gap-2.5"><Icon name="veto" size={17} className="text-gold" /> Weto – najbliższe głosowanie zostanie unieważnione</li>}
           </ul>
         </Panel>
       )}
 
       <Modal open={!!picker} onClose={() => setPicker(null)} tone="dark">
-        <div className="kicker text-gold">{picker?.kind === 'sheriff' ? 'Śledztwo szeryfa' : 'Karta sprawdzenia'}</div>
-        <Title className="mt-1">Kogo prześwietlasz?</Title>
-        <p className="font-mono text-xs text-cream/55 mt-2 mb-5">Wynik zobaczysz tylko Ty.</p>
-        <PlayerPicker players={others} selected={selected} onSelect={setSelected} stampText="Sprawdź" />
-        <Button className="w-full mt-5" disabled={!selected} busy={busy} onClick={doInvestigate} icon="lens">
-          Sprawdź akta
-        </Button>
+        {picker?.card?.type === 'steal' ? (
+          <>
+            <div className="kicker text-gold">Karta kradzieży</div>
+            <Title className="mt-1">Kogo okradasz?</Title>
+            <p className="font-mono text-xs text-cream/55 mt-2 mb-5">Zabierzesz losową nieużytą kartę. Ofiara nie dowie się, kto to zrobił.</p>
+            <PlayerPicker players={others} selected={selected} onSelect={setSelected} stampText="Okradnij" />
+            <Button className="w-full mt-5" disabled={!selected} busy={busy} onClick={doInvestigate} icon="wallet">
+              Sięgnij do kieszeni
+            </Button>
+          </>
+        ) : (
+          <>
+            <div className="kicker text-gold">{picker?.kind === 'sheriff' ? 'Śledztwo szeryfa' : 'Karta sprawdzenia'}</div>
+            <Title className="mt-1">Kogo prześwietlasz?</Title>
+            <p className="font-mono text-xs text-cream/55 mt-2 mb-5">Wynik zobaczysz tylko Ty.</p>
+            <PlayerPicker players={others} selected={selected} onSelect={setSelected} stampText="Sprawdź" />
+            <Button className="w-full mt-5" disabled={!selected} busy={busy} onClick={doInvestigate} icon="lens">
+              Sprawdź akta
+            </Button>
+          </>
+        )}
       </Modal>
 
       <Modal open={!!confirmCard} onClose={() => setConfirmCard(null)}>
@@ -165,6 +210,46 @@ export default function PowersTab({ state, act }) {
                 Używam
               </Button>
             </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={reviveOpen} onClose={() => setReviveOpen(false)} tone="dark">
+        <div className="kicker text-gold">Medyk</div>
+        <Title className="mt-1">Kogo wskrzeszasz?</Title>
+        <p className="font-mono text-xs text-cream/55 mt-2 mb-5">Masz tylko jedno wskrzeszenie na całą grę. Wszyscy zobaczą, kto wrócił.</p>
+        <PlayerPicker players={dead} selected={reviveSel} onSelect={setReviveSel} stampText="Wskrześ" />
+        <Button
+          className="w-full mt-5"
+          disabled={!reviveSel}
+          busy={busy}
+          icon="medic"
+          onClick={async () => {
+            await run('medic_revive', { targetId: reviveSel });
+            setReviveOpen(false);
+            setReviveSel(null);
+          }}
+        >
+          Wskrzeszam
+        </Button>
+      </Modal>
+
+      <Modal open={!!stealResult} onClose={() => setStealResult(null)} tone={stealResult?.stolenType ? 'cream' : 'dark'}>
+        {stealResult && (
+          <div className="text-center py-3">
+            <div className="kicker opacity-70">Kradzież u gracza {stealResult.targetNick}</div>
+            <div className="w-16 h-16 mx-auto mt-4 rounded-full border-2 border-current flex items-center justify-center">
+              <Icon name={stealResult.stolenType ? CARD_INFO[stealResult.stolenType].icon : 'x'} size={30} />
+            </div>
+            <div className="font-display text-3xl mt-4">
+              {stealResult.stolenType ? CARD_INFO[stealResult.stolenType].full : 'Puste kieszenie'}
+            </div>
+            <p className="font-mono text-sm mt-2 opacity-70">
+              {stealResult.stolenType ? 'Karta jest teraz Twoja – znajdziesz ją wyżej.' : 'Ten gracz nie miał żadnej nieużytej karty.'}
+            </p>
+            <Button className="w-full mt-6" onClick={() => setStealResult(null)}>
+              Zamknij
+            </Button>
           </div>
         )}
       </Modal>

@@ -52,6 +52,7 @@ export function playerView(g, p) {
       effects: p.effects,
       isBodyguard: g.bodyguardId === p.id,
       isSheriff: g.sheriffId === p.id,
+      isMedic: g.medicId === p.id,
       sheriffUsedToday: p.sheriffLastDay === g.day,
       inbox: p.inbox.slice(-50),
     },
@@ -65,6 +66,8 @@ export function playerView(g, p) {
       settings: g.settings,
       bodyguardId: g.bodyguardId,
       sheriffId: g.sheriffId,
+      medicId: g.medicId ?? null,
+      medicUsed: !!g.medicUsed,
       awardedCards: g.awardedCards,
       feed: g.feed.slice(-80),
       lastVote: g.lastVote,
@@ -89,7 +92,7 @@ function minigamePlayerView(g, p) {
     rewardRole: mg.rewardRole,
     participating: mg.participants.includes(p.id),
     participantCount: mg.participants.length,
-    winnerId: mg.type === 'skill' ? (mg.winnerId === p.id ? p.id : null) : mg.winnerId,
+    winnerId: mg.type === 'skill' || mg.type === 'trust' ? (mg.winnerId === p.id ? p.id : null) : mg.winnerId,
     nomineeId: mg.nomineeId ?? null,
     tiebreak: mg.tiebreak ?? null,
   };
@@ -168,6 +171,64 @@ function minigamePlayerView(g, p) {
       iWon: mg.winnerId === p.id,
       bj: mg.game === 'blackjack' ? seatView(mg.bj?.[p.id]) : undefined,
       poker: mg.game === 'poker' ? pokerView(mg.poker, p.id) : undefined,
+    };
+  }
+  if (mg.type === 'trust') {
+    const myPair = mg.pairs.find((x) => x.a === p.id || x.b === p.id);
+    const side = myPair?.a === p.id ? 'a' : 'b';
+    const other = side === 'a' ? 'b' : 'a';
+    const mine = (h) => {
+      const pr = h.pairs.find((x) => x.a === p.id || x.b === p.id);
+      if (!pr) return { round: h.round, bye: h.byeId === p.id };
+      const s = pr.a === p.id ? 'a' : 'b';
+      const o = s === 'a' ? 'b' : 'a';
+      return { round: h.round, partnerId: pr[o], me: pr.result[s], them: pr.result[o], points: pr.result[`p${s}`] };
+    };
+    const myScore = mg.scores[p.id];
+    return {
+      ...common,
+      card: mg.card,
+      stake: mg.round === mg.totalRounds ? 2 : 1,
+      partnerId: myPair ? myPair[other] : null,
+      bye: mg.byeId === p.id,
+      myChoice: mg.choices[p.id] ?? null,
+      myDouble: !!mg.doubled[p.id],
+      tokenLeft: !!mg.tokens[p.id],
+      decidedCount: Object.keys(mg.choices).length,
+      deciderCount: mg.pairs.length * 2,
+      myScore: myScore ?? null,
+      myPlace: mg.stage === 'finished' && myScore !== undefined ? 1 + Object.values(mg.scores).filter((s) => s > myScore).length : null,
+      iWon: mg.winnerId === p.id,
+      // Public: only how many betrayals happened. Private: your own pair.
+      history: mg.history.map((h) => ({ round: h.round, stake: h.stake, betrayals: h.betrayals, mutualTrust: h.mutualTrust, mine: mine(h) })),
+    };
+  }
+
+  if (mg.type === 'race') {
+    const turn = mg.turn;
+    const myTurn = turn?.playerId === p.id;
+    const over = !!mg.final;
+    return {
+      ...common,
+      myBet: mg.bets[p.id] ?? null,
+      betCount: Object.keys(mg.bets).length,
+      bets: over ? mg.bets : null,
+      pool: mg.pool,
+      roundPool: mg.roundPool,
+      positions: mg.positions,
+      ranking: mg.ranking,
+      order: mg.order,
+      turn: turn
+        ? {
+            playerId: turn.playerId,
+            step: turn.step,
+            drawn: myTurn ? turn.drawn : null,
+          }
+        : null,
+      board: mg.board,
+      passedId: mg.passedId,
+      log: mg.log,
+      final: mg.final,
     };
   }
   return common;

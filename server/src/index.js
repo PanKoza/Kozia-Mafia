@@ -11,7 +11,7 @@ import * as M from './game/minigames.js';
 import { GameError } from './game/util.js';
 import { adminView, gameSummary, playerView } from './game/views.js';
 import { initPush, publicKey, pushToPlayer } from './push.js';
-import { dbStatus, deleteGame, games, initStore, saveGame } from './store.js';
+import { cleanupStaleGames, dbStatus, deleteGame, flushAll, games, initStore, saveGame } from './store.js';
 
 const {
   PORT = 4000,
@@ -86,9 +86,13 @@ const room = (code) => `g:${code}`;
 async function broadcast(g) {
   const sockets = await io.in(room(g.code)).fetchSockets();
   const visiblePlayers = new Set();
+  // Each view is built once per broadcast, even if a player has several tabs open.
+  let admin = null;
+  const views = new Map();
   for (const s of sockets) {
     if (s.data.admin) {
-      s.emit('state', adminView(g));
+      admin ??= adminView(g);
+      s.emit('state', admin);
       continue;
     }
     const p = g.players.find((x) => x.id === s.data.playerId);
@@ -98,12 +102,13 @@ async function broadcast(g) {
       continue;
     }
     if (s.data.visible) visiblePlayers.add(p.id);
-    s.emit('state', playerView(g, p));
+    if (!views.has(p.id)) views.set(p.id, playerView(g, p));
+    s.emit('state', views.get(p.id));
   }
 
   const queue = g._notify || [];
   g._notify = [];
-  let subsChanged = false;
+  const pushes = [];
   for (const n of queue) {
     const targets = g.players.filter((p) =>
       n.to === 'all' ? true : n.to === 'mafia' ? p.role === 'mafia' && p.alive : p.id === n.to
@@ -112,15 +117,34 @@ async function broadcast(g) {
     for (const s of sockets) if (!s.data.admin && ids.has(s.data.playerId)) s.emit('notify', { title: n.title, body: n.body });
     for (const p of targets) {
       if (visiblePlayers.has(p.id)) continue; // app is open – in-app toast is enough
-      if (await pushToPlayer(p, { title: n.title, body: n.body, url: `/play/${g.code}`, tag: `km-${g.code}` })) subsChanged = true;
+      pushes.push(pushToPlayer(p, { title: n.title, body: n.body, url: `/play/${g.code}`, tag: `km-${g.code}` }));
     }
   }
-  if (subsChanged) saveGame(g);
+  // Web pushes go out in parallel instead of one after another.
+  if ((await Promise.all(pushes)).some(Boolean)) saveGame(g);
 }
 
-async function commit(g) {
+/**
+ * Bursts of actions (poker, blackjack, many votes at once) are coalesced into one broadcast per game
+ * every BROADCAST_MS, so the small free-tier CPU builds each player's view once instead of per action.
+ */
+const BROADCAST_MS = 60;
+const pendingBroadcasts = new Map();
+function scheduleBroadcast(g) {
+  if (pendingBroadcasts.has(g.code)) return;
+  pendingBroadcasts.set(
+    g.code,
+    setTimeout(() => {
+      pendingBroadcasts.delete(g.code);
+      broadcast(g).catch((e) => console.error('Błąd rozsyłania stanu', g.code, e));
+    }, BROADCAST_MS)
+  );
+}
+
+function commit(g) {
+  g.updatedAt = Date.now();
   saveGame(g);
-  await broadcast(g);
+  scheduleBroadcast(g);
 }
 
 /* ------------------------------------------------------------------ */
@@ -154,6 +178,8 @@ app.delete('/api/admin/games/:code', requireAdmin, async (req, res) => {
   const g = findGame(req.params.code);
   if (!g) return res.status(404).json({ error: 'Nie ma takiej gry.' });
   io.in(room(g.code)).emit('kicked');
+  clearTimeout(pendingBroadcasts.get(g.code));
+  pendingBroadcasts.delete(g.code);
   await deleteGame(g.code);
   res.json({ ok: true });
 });
@@ -197,6 +223,9 @@ const PLAYER_ACTIONS = {
   skill_submit: (g, p, a) => M.skillSubmit(g, p, a.score),
   blackjack: (g, p, a) => M.blackjackAction(g, p, a),
   poker: (g, p, a) => M.pokerAction(g, p, a),
+  race: (g, p, a) => M.raceAction(g, p, a),
+  trust_choose: (g, p, a) => M.trustChoose(g, p, a),
+  medic_revive: (g, p, a) => E.medicRevive(g, p, a.targetId),
 };
 
 const ADMIN_ACTIONS = {
@@ -302,4 +331,16 @@ io.on('connection', (socket) => {
 
 initPush(process.env);
 server.listen(PORT, () => console.log(`🐐 Kozia Mafia server na porcie ${PORT}`));
+
+// Abandoned games are dropped from RAM and the database (see GAME_TTL_DAYS).
+setInterval(() => cleanupStaleGames().catch((e) => console.error('Błąd sprzątania gier', e)), 6 * 60 * 60 * 1000).unref();
+
+// Render stops the instance with SIGTERM (redeploy, free-tier sleep) – save pending changes first.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.once(sig, async () => {
+    console.log(`${sig} – zapisuję gry i kończę…`);
+    await flushAll().catch(() => {});
+    process.exit(0);
+  });
+}
 initStore(MONGODB_URI); // never throws – retries in the background

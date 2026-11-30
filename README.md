@@ -49,8 +49,12 @@ Zmienne środowiskowe:
 | `JWT_SECRET` | długi losowy ciąg |
 | `CLIENT_URL` | adres z Vercela, np. `https://kozia-mafia.vercel.app` |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | z kroku 2 |
+| `GAME_TTL_DAYS` | (opcjonalnie) po ilu dniach bez aktywności gra jest usuwana – domyślnie 14, `0` wyłącza |
 
-> Darmowy plan Render usypia serwer po 15 min bezczynności (pierwsze połączenie trwa do ~1 min). Na czas wyjazdu warto przejść na płatny plan Starter albo otworzyć grę chwilę przed startem.
+> **Koszty: całość mieści się w darmowych planach** (Render Free + Atlas M0 + Vercel Hobby = 0 zł).
+> - Darmowy Render usypia serwer po 15 min bez ruchu. Dopóki ktokolwiek ma otwartą grę (gracz albo panel hosta), aplikacja co 10 min „szturcha” serwer, więc nie zaśnie w trakcie rozgrywki, a po imprezie sam przechodzi w uśpienie. Przed startem wystarczy otworzyć panel hosta ~1 min wcześniej (pierwsze wybudzenie trwa do ~1 min).
+> - Płatny plan Starter nie jest potrzebny. Jeśli mimo to chcesz go na czas wyjazdu – włącz go tylko na ten okres i potem wróć do Free (rozliczenie jest proporcjonalne).
+> - Z MongoDB gra przetrwa uśpienie i restart serwera. Bez niej (tylko pamięć) uśpienie serwera kasuje grę – na imprezę ustaw `MONGODB_URI`.
 
 ### 4. Frontend → Vercel
 New Project → repozytorium → `Root Directory: client`, framework Vite. Zmienna: `SERVER_URL=https://<twoj-serwis>.onrender.com` (po zmianie zrób Redeploy – adres jest wpisywany w build). `vercel.json` obsługuje routing SPA i service workera.
@@ -69,7 +73,8 @@ New Project → repozytorium → `Root Directory: client`, framework Vite. Zmien
 ### Role specjalne
 - **⭐ Szeryf** – raz dziennie sprawdza, czy gracz jest mafią.
 - **💪 Ochroniarz** – co noc chroni jedną osobę (także siebie).
-Obie role może dostać mafioza. Nominacja jest publiczna.
+- **💉 Medyk** – raz na całą grę może w dzień wskrzesić jednego wyeliminowanego gracza (gra o tę rolę: 🏇 Wyścig).
+Każdą z tych ról może dostać mafioza. Nominacja jest publiczna.
 
 ### Karty (każda może zostać zdobyta raz na grę) i gry o nie
 | Karta | Gra zręcznościowa | Działanie |
@@ -78,6 +83,8 @@ Obie role może dostać mafioza. Nominacja jest publiczna.
 | 🔎 Sprawdzenie | **Pamięć Capo** – najdłuższa zapamiętana sekwencja | sprawdza rolę jednego gracza |
 | 🛡️ Immunitet | **Kozi Blackjack** – każdy ma 100 żetonów, gra przeciw krupierowi (lub nie gra); najwięcej żetonów, gdy host zamknie kasyno | nie można na Ciebie głosować w najbliższych obradach |
 | 🦺 Ochrona przed Mafią | **Strzelnica Don Kozła** – trafiaj kapelusze, omijaj mleko (20 s) | mafia nie może Cię wyeliminować najbliższej nocy |
+| 🚫 Weto | **Kozi Pakt** – gra o zaufaniu i zdradzie (opis niżej) | unieważnia najbliższe (lub trwające) głosowanie miasta – nikt nie odpada; anonimowo |
+| 🧲 Kradzież | **Kieszonkowiec** – 5 rund refleksu: gdy strażnik się odwróci, łap portfel (za wcześnie = 0 pkt w rundzie) | zabiera wybranemu graczowi losową nieużytą kartę (anonimowo; jeśli nie ma kart – przepada) |
 
 W grach zręcznościowych każdy gracz ma jedną próbę; zwycięzca dostaje kartę w tajemnicy.
 
@@ -90,6 +97,18 @@ Każdy ma talię 2–A, każdej wartości używa raz. Losowe pary co rundę, wy�
 
 ### Targ
 6 owoców (przy mniejszej liczbie graczy mniej rodzajów, żeby każda grupa miała ≥2 osoby), każdy gracz ma 2 różne, rozkład zrównoważony. 4 rundy: negocjacje → tajne ceny $1–5 → wyniki. Popyt = liczba sprzedawców owocu; całość sprzedaje najniższa cena (remis = podział). Żetony: 🔄 Zmiana (ogłaszana publicznie) i 🤐 Sekret (ukrywa wyniki owocu, także cudzego) – po jednym, max 1 na rundę.
+
+### Kozi Pakt (o Kartę Weto)
+Kilka rund (domyślnie 4, ostatnia liczy się x2). Co rundę losowe pary (bez powtórek, jeśli się da) – pary są znane od razu, więc jest czas na rozmowy, obietnice i sojusze. Potem każdy w tajemnicy wybiera 🤝 Współpracę albo 🔪 Zdradę: obie współpraca 3:3, zdrada na współpracującego 5:0, obie zdrady 1:1. Kto się nie zdecyduje – współpracuje. Przy nieparzystej liczbie graczy ktoś pauzuje (+2).
+- Wynik pary znają tylko jej członkowie, publicznie podawana jest wyłącznie **liczba zdrad** w rundzie – można więc kłamać, kto kogo wystawił.
+- Raz na grę żeton **Va banque** podwaja własne punkty w rundzie.
+- Sumy są tajne; najwięcej punktów (remis – losowanie) w sekrecie dostaje Kartę Weto.
+
+### Wyścig (o Medyka)
+Pies, Koń, Żółw, Zając i Orzeł. Każdy obstawia w tajemnicy 2 zwierzęta, a pozostałe 3 żetony trafiają do puli ruchu (im więcej osób obstawi zwierzę, tym mniej jego żetonów w puli). Tor: start, 12 pól, meta.
+- W swojej turze gracz pobiera 3 losowe żetony z puli rundy i kładzie je na polach 1, 2 i 3. Gdy wszyscy skończą, na każdym polu rusza się zwierzę z **największą unikalną** liczbą żetonów (remisy odpadają) o tyle pól, ile wynosi numer pola.
+- Kolejność graczy jest losowana na początku każdej rundy. Jedna osoba na rundę może spasować (nie pobiera żetonów) – w kolejnej rundzie rusza się ostatnia.
+- Koniec, gdy pierwsze zwierzę minie metę. Za obstawione zwierzęta: 1. miejsce +3, 2. +2, 3. +1, oba na podium +1. Oba na 1. i 2. miejscu = immunitet w najbliższych obradach. Najwięcej punktów nominuje Medyka, najmniej – zostaje ogłoszony kandydatem do eliminacji.
 
 ## Zapamiętywanie sesji
 Token gracza i ostatni stan gry są w `localStorage` – odświeżenie lub zamknięcie przeglądarki nie wylogowuje. Gdy ktoś wyczyści dane, host w panelu (klik w gracza → **Link powrotu**) wysyła mu osobisty link powrotu.

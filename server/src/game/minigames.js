@@ -1,6 +1,8 @@
 import { CARD_VALUES, CARDS, FRUITS, MARKET_ROUNDS, SCORE_LIMITS, SPECIAL_ROLES } from './constants.js';
 import { assignSpecialRole, giveCard } from './engine.js';
 import { BJ_START_CHIPS, blackjackMove, initBlackjack, refundOpenHand } from './blackjack.js';
+import * as R from './race.js';
+import * as T from './trust.js';
 import { initPoker, PK_START_CHIPS, pokerAct, pokerForce, pokerStack, refundPokerHand, startHand } from './poker.js';
 import {
   alivePlayers,
@@ -18,7 +20,7 @@ import {
   uid,
 } from './util.js';
 
-const MINIGAME_NAMES = { war: 'Wojna', market: 'Targ' };
+const MINIGAME_NAMES = { war: 'Wojna', market: 'Targ', race: 'Wyścig' };
 
 function requireMinigame(g, type) {
   const mg = g.minigame;
@@ -54,10 +56,23 @@ export function startMinigame(g, { kind, rewardRole, card, rounds }) {
     notify(g, 'all', `Mini-gra: ${MINIGAME_NAMES[kind]}`, `Do wygrania nominacja na ${SPECIAL_ROLES[rewardRole].name}a!`);
     return;
   }
+  if (kind === 'race') {
+    if (g.medicUsed) fail('Medyk wykorzystał już wskrzeszenie – gra o tę rolę nie ma sensu.');
+    g.minigame = R.initRace({ id: uid(4), type: 'race', participants, winnerId: null, startedAt: Date.now() });
+    pushFeed(g, `🏇 Mini-gra: Wyścig! Stawka: nominacja na rolę Medyka. Obstawcie po dwa zwierzęta.`, 'minigame');
+    notify(g, 'all', 'Mini-gra: Wyścig', 'Do wygrania nominacja na Medyka! Obstaw dwa zwierzęta.');
+    return;
+  }
   if (kind === 'skill') {
     if (!CARDS[card]) fail('Wybierz kartę.');
     if (g.awardedCards.includes(card)) fail('Ta karta została już zdobyta w tej grze.');
     const game = CARDS[card].game;
+    if (game === 'trust') {
+      g.minigame = T.initTrust({ id: uid(4), card, game, participants, winnerId: null, startedAt: Date.now() }, rounds);
+      pushFeed(g, `🤝 Mini-gra: ${CARDS[card].gameName}! Nagroda: ${CARDS[card].name}. Ufasz partnerowi… czy go zdradzisz?`, 'minigame');
+      T.startRound(g, g.minigame);
+      return;
+    }
     g.minigame = {
       id: uid(4),
       type: 'skill',
@@ -114,7 +129,49 @@ export function advanceMinigame(g) {
   if (mg.type === 'war') return warAdvance(g, mg);
   if (mg.type === 'market') return marketAdvance(g, mg);
   if (mg.type === 'skill') return skillFinish(g, mg);
+  if (mg.type === 'race') return raceStep(g, mg, () => R.raceAdvance(g, mg));
+  if (mg.type === 'trust') {
+    const winnerId = T.trustAdvance(g, mg);
+    if (mg.stage !== 'finished') return;
+    if (!winnerId) return pushFeed(g, `${CARDS[mg.card].gameName}: brak zwycięzcy – karta pozostaje w puli.`, 'minigame');
+    giveCard(g, getPlayer(g, winnerId), mg.card);
+    pushFeed(g, `🤝 ${CARDS[mg.card].gameName} zakończony. Zwycięzca w sekrecie otrzymał nagrodę…`, 'minigame');
+  }
 }
+
+export function trustChoose(g, p, payload) {
+  const mg = requireMinigame(g, 'trust');
+  T.trustChoose(g, mg, p, payload);
+}
+
+/* ------------------------------------------------------------------ */
+/* WYŚCIG (logika w race.js)                                           */
+/* ------------------------------------------------------------------ */
+
+/** Runs a race step; once the race has finished, the best ranking wins the nomination. */
+function raceStep(g, mg, fn) {
+  fn();
+  if (mg.final && mg.stage === 'round_result') declareWinner(g, mg, mg.ranking, 'Wyścig');
+}
+
+function requireRace(g, p) {
+  const mg = requireMinigame(g, 'race');
+  requireParticipant(mg, p);
+  return mg;
+}
+
+export const raceAction = (g, p, { move, animals, fields }) => {
+  const mg = requireRace(g, p);
+  const moves = {
+    bet: () => R.raceBet(mg, p, animals),
+    draw: () => R.raceDraw(g, mg, p),
+    place: () => R.racePlace(g, mg, p, fields),
+    pass: () => R.racePass(g, mg, p),
+  };
+  if (!moves[move]) fail('Nieznany ruch.');
+  raceStep(g, mg, moves[move]);
+};
+
 
 /* ------------------------------------------------------------------ */
 /* Nomination (reward of war / market)                                 */

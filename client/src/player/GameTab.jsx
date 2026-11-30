@@ -81,7 +81,7 @@ function Day({ state }) {
 
       {lv && <VoteResult lv={lv} />}
 
-      {me.alive && (me.isSheriff || unusedCards.length > 0 || Object.values(me.effects).some(Boolean)) && (
+      {me.alive && (me.isSheriff || (me.isMedic && !game.medicUsed) || unusedCards.length > 0 || Object.values(me.effects).some(Boolean)) && (
         <Panel data-reveal className="!border-gold/40">
           <Rule className="mb-3">
             <span className="text-gold">Twoje atuty · zakładka Akta</span>
@@ -92,6 +92,11 @@ function Day({ state }) {
                 <Icon name="badge" size={17} className="text-gold" /> Śledztwo Szeryfa {me.sheriffUsedToday ? <span className="text-cream/40">– jutro</span> : <Badge tone="gold">dostępne</Badge>}
               </li>
             )}
+            {me.isMedic && !game.medicUsed && (
+              <li className="flex items-center gap-2.5">
+                <Icon name="medic" size={17} className="text-gold" /> Wskrzeszenie Medyka <Badge tone="gold">dostępne</Badge>
+              </li>
+            )}
             {unusedCards.map((c) => (
               <li key={c.id} className="flex items-center gap-2.5">
                 <Icon name={CARD_INFO[c.type].icon} size={17} className="text-gold" /> {CARD_INFO[c.type].full}
@@ -100,6 +105,7 @@ function Day({ state }) {
             {me.effects.doubleVote && <li className="text-gold flex gap-2.5"><Icon name="double" size={17} /> Aktywny podwójny głos</li>}
             {me.effects.immunity && <li className="text-gold flex gap-2.5"><Icon name="shield" size={17} /> Aktywny immunitet</li>}
             {me.effects.mafiaShield && <li className="text-gold flex gap-2.5"><Icon name="vest" size={17} /> Ochrona na najbliższą noc</li>}
+            {me.effects.veto && <li className="text-gold flex gap-2.5"><Icon name="veto" size={17} /> Aktywne weto</li>}
           </ul>
         </Panel>
       )}
@@ -156,6 +162,9 @@ function VoteResult({ lv }) {
             </div>
           )}
         </div>
+        {lv.outcome === 'veto' && (
+          <p className="mt-4 font-display text-xl text-blood-light flex items-center gap-2"><Icon name="veto" size={20} /> WETO! Głosowanie unieważnione – nikt nie odpadł.</p>
+        )}
         {(lv.outcome === 'tie' || lv.outcome === 'skip') && (
           <p className="mt-4 font-mono text-sm text-cream/65">{lv.outcome === 'tie' ? 'Remis – nikt nie odpadł.' : 'Miasto nikogo nie wyrzuciło.'}</p>
         )}

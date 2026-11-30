@@ -6,6 +6,7 @@ export const ROLES = {
 export const SPECIAL_ROLES = {
   bodyguard: { field: 'bodyguardId', name: 'Ochroniarz' },
   sheriff: { field: 'sheriffId', name: 'Szeryf' },
+  medic: { field: 'medicId', name: 'Medyk' },
 };
 
 /** Individual advantage cards — each can be won only once per game. */
@@ -34,12 +35,25 @@ export const CARDS = {
     gameName: 'Strzelnica Don Kozła',
     lowerIsBetter: false,
   },
+  steal: {
+    name: 'Karta Kradzieży',
+    game: 'pickpocket',
+    gameName: 'Kieszonkowiec',
+    lowerIsBetter: false,
+  },
+  veto: {
+    name: 'Karta Weto',
+    game: 'trust',
+    gameName: 'Kozi Pakt',
+    lowerIsBetter: false,
+  },
 };
 
 /** Sanity limits for skill-game scores (anti-nonsense, not anti-cheat). */
 export const SCORE_LIMITS = {
   memory: [0, 60],
   targets: [0, 200],
+  pickpocket: [0, 500],
 };
 
 export const FRUITS = [

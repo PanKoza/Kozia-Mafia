@@ -7,7 +7,7 @@ import { flags } from '../../lib/storage.js';
 import BlackjackGame from './BlackjackGame.jsx';
 import PokerGame from './PokerGame.jsx';
 
-const UNIT = { poker: 'żetonów', memory: 'w sekwencji', blackjack: 'żetonów', targets: 'pkt' };
+const UNIT = { poker: 'żetonów', memory: 'w sekwencji', blackjack: 'żetonów', targets: 'pkt', pickpocket: 'pkt' };
 
 export default function SkillGame({ state, act }) {
   const mg = state.minigame;
@@ -96,7 +96,7 @@ export default function SkillGame({ state, act }) {
       </div>
     );
 
-  const Game = { memory: MemoryGame, targets: TargetsGame }[mg.game];
+  const Game = { memory: MemoryGame, targets: TargetsGame, pickpocket: PickpocketGame }[mg.game];
   return <Game onFinish={finish} />;
 }
 
@@ -307,6 +307,121 @@ function TargetsGame({ onFinish }) {
         {!running && count === 0 && <div className="absolute inset-0 flex items-center justify-center font-display text-3xl">Koniec!</div>}
       </div>
       <p className="text-center font-mono text-xs text-cream/50 mt-3 flex items-center justify-center gap-4"><span className="flex items-center gap-1.5"><Icon name="fedora" size={14} /> mafia = +1</span><span className="flex items-center gap-1.5"><Icon name="house" size={14} /> obywatel = −2</span></p>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Kieszonkowiec – reaction test (Kradzież)                          */
+/* ------------------------------------------------------------------ */
+
+const PP_ROUNDS = 5;
+/** Points for one grab: ≤200 ms = 100 pkt, ≥800 ms = 0 pkt, linear in between. */
+const grabPoints = (ms) => Math.max(0, Math.min(100, Math.round((800 - ms) / 6)));
+
+function PickpocketGame({ onFinish }) {
+  const [round, setRound] = useState(0);
+  const [mode, setMode] = useState('wait'); // wait | watch | grab | result
+  const [last, setLast] = useState(null); // { pts, ms, caught }
+  const [total, setTotal] = useState(0);
+  const totalRef = useRef(0);
+  const goAt = useRef(0);
+  const timer = useRef(null);
+  const count = useCountdown(() => startRound(1));
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const startRound = (n) => {
+    setRound(n);
+    setLast(null);
+    setMode('watch');
+    timer.current = setTimeout(() => {
+      goAt.current = performance.now();
+      setMode('grab');
+      vibrate(25);
+    }, 1200 + Math.random() * 2300);
+  };
+
+  const endRound = (res) => {
+    clearTimeout(timer.current);
+    totalRef.current += res.pts;
+    setTotal(totalRef.current);
+    setLast(res);
+    setMode('result');
+    timer.current = setTimeout(() => {
+      if (round >= PP_ROUNDS) onFinish(totalRef.current);
+      else startRound(round + 1);
+    }, 1100);
+  };
+
+  const tap = () => {
+    if (mode === 'watch') {
+      vibrate(HAPTIC.error);
+      endRound({ pts: 0, caught: true });
+    } else if (mode === 'grab') {
+      const ms = Math.round(performance.now() - goAt.current);
+      vibrate(15);
+      endRound({ pts: grabPoints(ms), ms });
+    }
+  };
+
+  const bg =
+    mode === 'grab'
+      ? 'bg-gold text-ink'
+      : mode === 'result' && last?.caught
+        ? 'bg-blood text-cream animate-shake'
+        : mode === 'result'
+          ? 'bg-ink-soft text-gold'
+          : 'bg-[radial-gradient(circle_at_50%_40%,#2a1a12,#0E0D0C)] text-cream';
+
+  return (
+    <div className="select-none">
+      <CountdownOverlay count={count} />
+      <div className="flex justify-between items-end mb-3">
+        <div>
+          <Label>Punkty</Label>
+          <div className="font-display text-5xl">{total}</div>
+        </div>
+        <div className="text-right">
+          <Label>Runda</Label>
+          <div className="font-display text-3xl">
+            {Math.max(1, round)}/{PP_ROUNDS}
+          </div>
+        </div>
+      </div>
+      <button
+        onPointerDown={(e) => {
+          e.preventDefault();
+          tap();
+        }}
+        className={`w-full h-[58dvh] rounded-[4px] border border-cream/15 halftone flex flex-col items-center justify-center gap-4 touch-none transition-colors duration-75 ${bg}`}
+      >
+        {mode === 'grab' ? (
+          <>
+            <Icon name="wallet" size={110} stroke={1.3} />
+            <div className="font-display text-5xl">ŁAP!</div>
+          </>
+        ) : mode === 'result' ? (
+          last?.caught ? (
+            <>
+              <Icon name="eye" size={96} stroke={1.3} />
+              <div className="font-display text-4xl">Przyłapany!</div>
+              <div className="font-mono text-sm opacity-80">0 pkt</div>
+            </>
+          ) : (
+            <>
+              <div className="font-display text-7xl">+{last?.pts}</div>
+              <div className="font-mono text-sm opacity-70">{last?.ms} ms</div>
+            </>
+          )
+        ) : (
+          <>
+            <Icon name="eye" size={96} stroke={1.3} className="text-blood-light" />
+            <div className="font-cond uppercase tracking-widest text-sm text-cream/70">Strażnik patrzy… czekaj</div>
+          </>
+        )}
+      </button>
+      <p className="text-center font-mono text-xs text-cream/50 mt-3">Dotknij, gdy pojawi się portfel. Za wcześnie = 0 pkt w rundzie.</p>
     </div>
   );
 }

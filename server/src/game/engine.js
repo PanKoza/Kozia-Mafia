@@ -36,6 +36,8 @@ export function createGame({ name, mafiaCount = 2, revealRoles = true }, existin
     players: [],
     bodyguardId: null,
     sheriffId: null,
+    medicId: null,
+    medicUsed: false,
     awardedCards: [],
     vote: null,
     lastVote: null,
@@ -63,7 +65,7 @@ export function addPlayer(g, nickRaw) {
     alive: true,
     revealedRole: null,
     cards: [],
-    effects: { doubleVote: false, immunity: false, mafiaShield: false },
+    effects: { doubleVote: false, immunity: false, mafiaShield: false, veto: false },
     sheriffLastDay: null,
     inbox: [],
     pushSubs: [],
@@ -124,7 +126,7 @@ export function startGame(g) {
 
 function eliminate(g, p, cause) {
   p.alive = false;
-  p.effects = { doubleVote: false, immunity: false, mafiaShield: false };
+  p.effects = { doubleVote: false, immunity: false, mafiaShield: false, veto: false };
   if (g.settings.revealRoles) p.revealedRole = p.role;
   const roleTxt = g.settings.revealRoles ? ` Był(a) ${p.role === 'mafia' ? 'MAFIOZĄ' : 'OBYWATELEM'}.` : '';
   const causeTxt = {
@@ -136,6 +138,7 @@ function eliminate(g, p, cause) {
   pushInbox(p, 'Zostałeś wyeliminowany. Możesz dalej obserwować grę, ale nie zdradzaj niczego!', 'death');
   if (g.bodyguardId === p.id) g.bodyguardId = null;
   if (g.sheriffId === p.id) g.sheriffId = null;
+  if (g.medicId === p.id) g.medicId = null;
 }
 
 export function checkWin(g) {
@@ -234,15 +237,18 @@ export function endCityVote(g) {
     if (targetId === 'skip') skip += weight;
     else if (getPlayer(g, targetId)?.alive) tally[targetId] = (tally[targetId] || 0) + weight;
   }
+  const vetoed = g.players.some((p) => p.alive && p.effects.veto);
   for (const p of g.players) {
     p.effects.doubleVote = false;
     p.effects.immunity = false;
+    p.effects.veto = false;
   }
   const top = topOf(tally);
   const topCount = top.length ? tally[top[0]] : 0;
   let eliminatedId = null;
   let outcome;
-  if (!top.length || topCount <= skip) outcome = 'skip';
+  if (vetoed) outcome = 'veto';
+  else if (!top.length || topCount <= skip) outcome = 'skip';
   else if (top.length > 1) outcome = 'tie';
   else {
     outcome = 'eliminated';
@@ -264,6 +270,7 @@ export function endCityVote(g) {
 
   if (outcome === 'skip') pushFeed(g, 'Miasto nie zdecydowało się nikogo wyrzucić.', 'phase');
   if (outcome === 'tie') pushFeed(g, 'Remis w głosowaniu – nikt nie opuszcza domu.', 'phase');
+  if (outcome === 'veto') pushFeed(g, '🚫 Ktoś użył KARTY WETO! Głosowanie zostaje unieważnione – nikt nie opuszcza domu.', 'phase');
   if (eliminatedId) eliminate(g, getPlayer(g, eliminatedId), 'city');
   notify(g, 'all', 'Wyniki głosowania', 'Miasto zdecydowało. Sprawdź wyniki.');
   checkWin(g);
@@ -366,9 +373,13 @@ export function assignSpecialRole(g, roleKey, playerId, byNick) {
   );
   pushInbox(
     p,
-    roleKey === 'sheriff'
-      ? 'Jesteś SZERYFEM. Raz dziennie możesz sprawdzić, czy wybrany gracz jest mafią.'
-      : 'Jesteś OCHRONIARZEM. Każdej nocy możesz ochronić jedną osobę (także siebie) przed mafią.',
+    {
+      sheriff: 'Jesteś SZERYFEM. Raz dziennie możesz sprawdzić, czy wybrany gracz jest mafią.',
+      bodyguard: 'Jesteś OCHRONIARZEM. Każdej nocy możesz ochronić jedną osobę (także siebie) przed mafią.',
+      medic: g.medicUsed
+        ? 'Jesteś MEDYKIEM – ale wskrzeszenie zostało już w tej grze wykorzystane.'
+        : 'Jesteś MEDYKIEM. Raz na całą grę możesz w dzień wskrzesić jednego wyeliminowanego gracza.',
+    }[roleKey],
     'role'
   );
   notify(g, p.id, `Zostałeś: ${role.name}`, 'Sprawdź swoje nowe możliwości w zakładce Moce.');
@@ -384,6 +395,27 @@ export function sheriffCheck(g, p, targetId) {
   const isMafia = t.role === 'mafia';
   pushInbox(p, `🔎 Śledztwo Szeryfa: ${t.nick} jest ${isMafia ? 'MAFIOZĄ' : 'OBYWATELEM'}.`, isMafia ? 'danger' : 'success');
   return { targetNick: t.nick, isMafia };
+}
+
+export function medicRevive(g, p, targetId) {
+  requireRunning(g);
+  requireAlive(p);
+  if (g.medicId !== p.id) fail('Nie jesteś Medykiem.');
+  if (g.medicUsed) fail('Wskrzeszenie zostało już wykorzystane w tej grze.');
+  if (g.phase !== 'day') fail('Wskrzeszać można tylko w dzień (poza obradami).');
+  const t = getPlayer(g, targetId);
+  if (!t) fail('Nie ma takiego gracza.');
+  if (t.alive) fail('Ten gracz żyje.');
+  t.alive = true;
+  t.revealedRole = null;
+  g.medicUsed = true;
+  pushFeed(g, `💉 Medyk ${p.nick} wskrzesza gracza ${t.nick}! ${t.nick} wraca do gry.`, 'info');
+  pushInbox(t, `💉 Medyk ${p.nick} przywrócił Cię do życia! Wracasz do gry ze swoją dawną rolą.`, 'success');
+  pushInbox(p, `💉 Wskrzesiłeś gracza ${t.nick}. To było Twoje jedyne wskrzeszenie.`, 'success');
+  notify(g, t.id, 'Wracasz do gry!', `Medyk ${p.nick} Cię wskrzesił.`);
+  notify(g, 'all', 'Wskrzeszenie!', `${t.nick} wraca do gry.`);
+  checkWin(g);
+  return { targetNick: t.nick };
 }
 
 /* ------------------------------------------------------------------ */
@@ -427,6 +459,27 @@ export function useCard(g, p, cardId, targetId) {
       const isMafia = t.role === 'mafia';
       result = { targetNick: t.nick, isMafia };
       pushInbox(p, `🔎 Karta Sprawdzenia: ${t.nick} jest ${isMafia ? 'MAFIOZĄ' : 'OBYWATELEM'}.`, isMafia ? 'danger' : 'success');
+      break;
+    }
+    case 'veto':
+      if (g.phase !== 'day' && g.phase !== 'city_vote') fail('Weto aktywujesz w dzień – przed obradami albo w ich trakcie.');
+      p.effects.veto = true;
+      pushInbox(p, '🚫 Aktywowano Weto – najbliższe (lub trwające) głosowanie miasta zostanie unieważnione. Nikt nie wie, że to Ty.', 'success');
+      break;
+    case 'steal': {
+      const t = requireTarget(g, targetId, { self: p });
+      const loot = t.cards.filter((c) => !c.used);
+      const stolen = loot.length ? pickRandom(loot) : null;
+      if (stolen) {
+        t.cards = t.cards.filter((c) => c.id !== stolen.id);
+        p.cards.push({ ...stolen, stolenFrom: t.id, stolenDay: g.day });
+        pushInbox(p, `🧲 Kradzież udana! Zabierasz graczowi ${t.nick}: ${CARDS[stolen.type].name}.`, 'success');
+        pushInbox(t, `🧲 Ktoś Cię okradł! Tracisz: ${CARDS[stolen.type].name}.`, 'danger');
+        notify(g, t.id, 'Okradziono Cię!', `Ktoś ukradł Ci kartę: ${CARDS[stolen.type].name}.`);
+      } else {
+        pushInbox(p, `🧲 Kradzież: ${t.nick} nie miał(a) żadnej nieużytej karty. Wracasz z pustymi rękami.`, 'info');
+      }
+      result = { targetNick: t.nick, stolenType: stolen?.type ?? null };
       break;
     }
     default:

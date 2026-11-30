@@ -31,12 +31,39 @@ export const CARD_INFO = {
     game: 'Strzelnica Don Kozła',
     gameDesc: 'Strzelaj do mafiosów w kapeluszach, oszczędzaj obywateli. 20 sekund.',
   },
+  steal: {
+    name: 'Kradzież',
+    full: 'Karta Kradzieży',
+    icon: 'wallet',
+    desc: 'Wskaż gracza – zabierasz mu losową nieużytą kartę. Jeśli nie ma żadnej, kradzież przepada. Okradziony nie wie, kto to zrobił.',
+    game: 'Kieszonkowiec',
+    gameDesc: '5 rund refleksu. Gdy strażnik się odwróci – łap portfel jak najszybciej. Złapiesz za wcześnie, zostajesz przyłapany i tracisz rundę.',
+  },
+  veto: {
+    name: 'Weto',
+    full: 'Karta Weto',
+    icon: 'veto',
+    desc: 'Użyj w dzień – przed obradami albo w ich trakcie. Najbliższe głosowanie miasta zostaje unieważnione i nikt nie odpada. Nikt nie wie, kto użył karty.',
+    game: 'Kozi Pakt',
+    gameDesc: 'Losowe pary co rundę. Dogadujcie się, a potem w tajemnicy: współpraca czy zdrada? Wynik pary znacie tylko Wy.',
+  },
 };
 
 export const SPECIAL = {
   bodyguard: { name: 'Ochroniarz', icon: 'hand', desc: 'Każdej nocy może ochronić jedną osobę (także siebie) przed mafią.' },
   sheriff: { name: 'Szeryf', icon: 'badge', desc: 'Raz dziennie może sprawdzić, czy wybrany gracz jest mafią.' },
+  medic: { name: 'Medyk', icon: 'medic', desc: 'Raz na całą grę może w dzień wskrzesić jednego wyeliminowanego gracza.' },
 };
+
+export const ANIMAL_INFO = {
+  dog: { name: 'Pies', emoji: '🐕' },
+  horse: { name: 'Koń', emoji: '🐎' },
+  turtle: { name: 'Żółw', emoji: '🐢' },
+  hare: { name: 'Zając', emoji: '🐇' },
+  eagle: { name: 'Orzeł', emoji: '🦅' },
+};
+export const ANIMALS = Object.keys(ANIMAL_INFO);
+export const RACE_FIELDS = 12;
 
 export const FRUIT_INFO = {
   apple: { name: 'Jabłka', emoji: '🍎' },

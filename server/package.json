@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "node --watch src/index.js",
-    "start": "node src/index.js",
+    "start": "node --max-old-space-size=400 src/index.js",
     "vapid": "web-push generate-vapid-keys",
     "test": "node src/game/selftest.js && node src/game/pokertest.js"
   },

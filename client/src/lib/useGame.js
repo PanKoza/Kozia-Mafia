@@ -42,7 +42,13 @@ export function useGame(code, auth, { onNotify } = {}) {
 
     const onVis = () => socket.emit('visibility', document.visibilityState === 'visible');
     document.addEventListener('visibilitychange', onVis);
+
+    // Render's free plan sleeps after 15 min without HTTP traffic. While anyone has the game open,
+    // a tiny request every 10 min keeps the server awake – and it can sleep (for free) once everyone leaves.
+    const keepAlive = setInterval(() => fetch(`${SERVER_URL}/api/health`).catch(() => {}), 10 * 60 * 1000);
+
     return () => {
+      clearInterval(keepAlive);
       document.removeEventListener('visibilitychange', onVis);
       socket.disconnect();
       socketRef.current = null;

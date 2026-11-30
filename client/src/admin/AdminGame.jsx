@@ -321,6 +321,14 @@ function DayAdmin({ g, run, busy, ask }) {
           <Button variant="gold" onClick={() => setMgModal({ kind: 'market', rewardRole: 'bodyguard' })}>
             <Icon name="basket" size={16} /> Targ
           </Button>
+          <Button
+            variant="gold"
+            className="col-span-2"
+            disabled={g.medicUsed}
+            onClick={() => ask(g.medicId ? 'Rozpocząć Wyścig o Medyka? Rola jest zajęta – nominacja przekaże ją nowej osobie.' : 'Rozpocząć Wyścig o rolę Medyka?', () => run('minigame_start', { kind: 'race' }))}
+          >
+            <Icon name="flag" size={16} /> Wyścig (Medyk){g.medicUsed ? ' – wskrzeszenie zużyte' : ''}
+          </Button>
         </div>
         <Label className="mb-3 mt-5">Gry zręcznościowe o karty</Label>
         <div className="grid grid-cols-2 gap-2">
@@ -362,7 +370,7 @@ function DayAdmin({ g, run, busy, ask }) {
               </>
             )}
             <p className="text-xs text-cream/50 mt-3">
-              {(g.bodyguardId && mgModal.rewardRole === 'bodyguard') || (g.sheriffId && mgModal.rewardRole === 'sheriff')
+              {(g.bodyguardId && mgModal.rewardRole === 'bodyguard') || (g.sheriffId && mgModal.rewardRole === 'sheriff') || (g.medicId && mgModal.rewardRole === 'medic')
                 ? 'Uwaga: ta rola jest już zajęta – nominacja przekaże ją nowej osobie.'
                 : 'Zwycięzca nominuje gracza (lub siebie) na wybraną rolę.'}
             </p>
@@ -472,6 +480,7 @@ function PlayersAdmin({ g, run, ask }) {
             <span className={`flex-1 truncate ${x.alive ? '' : 'line-through'}`}>{x.nick}</span>
             {g.sheriffId === x.id && <span className="text-gold"><Icon name="badge" size={15} /></span>}
             {g.bodyguardId === x.id && <span className="text-gold"><Icon name="hand" size={15} /></span>}
+            {g.medicId === x.id && <span className={g.medicUsed ? 'text-cream/30' : 'text-gold'}><Icon name="medic" size={15} /></span>}
             {x.cards.map((c) => (
               <span key={c.id} className={c.used ? 'opacity-30' : ''}>
                 <Icon name={CARD_INFO[c.type].icon} size={15} />
@@ -521,6 +530,9 @@ function PlayersAdmin({ g, run, ask }) {
               </Button>
               <Button variant="gold" className="text-sm" disabled={!p.alive} onClick={() => run('set_role', { role: 'bodyguard', playerId: g.bodyguardId === p.id ? null : p.id })}>
                 {g.bodyguardId === p.id ? 'Odbierz Ochr.' : 'Daj Ochroniarza'}
+              </Button>
+              <Button variant="gold" className="text-sm col-span-2" disabled={!p.alive} onClick={() => run('set_role', { role: 'medic', playerId: g.medicId === p.id ? null : p.id })}>
+                {g.medicId === p.id ? 'Odbierz Medyka' : `Daj Medyka${g.medicUsed ? ' (wskrzeszenie zużyte)' : ''}`}
               </Button>
             </div>
             <Label className="mt-5 mb-2">Przyznaj kartę ręcznie</Label>
