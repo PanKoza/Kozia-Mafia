@@ -9,6 +9,7 @@ import Icon from './components/Icon.jsx';
 import { Diamonds, GoatMark } from './components/Logo.jsx';
 import { gsap, useGSAP, useSmoothScroll } from './lib/motion.js';
 import { session } from './lib/storage.js';
+import Create from './pages/Create.jsx';
 import Join from './pages/Join.jsx';
 import Play from './pages/Play.jsx';
 const AdminHome = lazy(() => import('./admin/AdminHome.jsx'));
@@ -38,10 +39,14 @@ function Home() {
           <Diamonds className="mt-3" />
         </div>
         <p data-fade className="mt-6 font-mono text-sm text-cream/60 max-w-[17rem]">
-          Wejście tylko z zaproszeniem. Poproś hosta o link do gry.
+          Masz zaproszenie? Otwórz link od hosta. Albo załóż własną rodzinę.
         </p>
+        <Link data-fade to="/create" className="mt-8 inline-flex items-center gap-3 bg-blood text-cream border border-ink px-7 py-3.5 rounded-[3px] font-cond uppercase tracking-[0.2em] text-sm shadow-[inset_0_0_0_3px_#B3121B,inset_0_0_0_4px_rgba(244,234,213,.55),0_5px_0_#0E0D0C] active:translate-y-[3px] active:shadow-none">
+          <Icon name="crown" size={18} />
+          Stwórz grę
+        </Link>
         {last && (
-          <Link data-fade to={`/play/${last}`} className="mt-8 inline-flex items-center gap-3 border border-cream/30 px-6 py-3.5 rounded-[3px] font-cond uppercase tracking-[0.2em] text-sm">
+          <Link data-fade to={`/play/${last}`} className="mt-4 inline-flex items-center gap-3 border border-cream/30 px-6 py-3.5 rounded-[3px] font-cond uppercase tracking-[0.2em] text-sm">
             <ShinyText text={`Wróć do gry ${last}`} color="#C9BEA6" shineColor="#FFFFFF" speed={2.4} />
             <Icon name="arrow" size={18} />
           </Link>
@@ -62,6 +67,7 @@ export default function App() {
       <Suspense fallback={<div className="room min-h-dvh" />}>
       <Routes location={location}>
         <Route path="/" element={<Home />} />
+        <Route path="/create" element={<Create />} />
         <Route path="/join/:code" element={<Join />} />
         <Route path="/play/:code" element={<Play />} />
         <Route path="/admin" element={<AdminHome />} />

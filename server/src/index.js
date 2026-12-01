@@ -50,6 +50,7 @@ const corsOrigin = origins.includes('*')
 console.log(`🌐 CORS – dozwolone adresy: ${origins.join(', ') || '(brak)'}`);
 
 const app = express();
+app.set('trust proxy', 1); // Render/Vercel sit in front – req.ip must be the real client IP
 app.use(cors({ origin: corsOrigin }));
 app.use(express.json({ limit: '50kb' }));
 
@@ -216,6 +217,48 @@ app.post('/api/admin/games/:code/host-join', requireAdmin, async (req, res) => {
   commit(g);
   res.json({ token: p.token, playerId: p.id, code: g.code, nick: p.nick });
 });
+
+/**
+ * Anyone can create a game from the home screen. The creator joins straight away as a playing host
+ * (spoiler-free host controls in the player app). Limited per IP so the server can't be flooded.
+ */
+const CREATE_LIMIT = 5; // games per IP …
+const CREATE_WINDOW_MS = 60 * 60 * 1000; // … per hour
+const MAX_GAMES = 500;
+const createLog = new Map(); // ip -> timestamps
+app.post('/api/games', (req, res) => {
+  const now = Date.now();
+  const ip = req.ip || 'unknown';
+  const recent = (createLog.get(ip) || []).filter((t) => now - t < CREATE_WINDOW_MS);
+  if (recent.length >= CREATE_LIMIT)
+    return res.status(429).json({ error: 'Za dużo nowych gier z tego urządzenia. Spróbuj za godzinę.' });
+  if (games.size >= MAX_GAMES) return res.status(503).json({ error: 'Serwer jest pełny. Spróbuj później.' });
+
+  const { name, password, nick, mafiaCount, revealRoles = true, autopilot = true } = req.body || {};
+  if (!password || String(password).trim().length < 3) return res.status(400).json({ error: 'Hasło do gry musi mieć min. 3 znaki.' });
+  if (String(nick ?? '').trim().length < 2) return res.status(400).json({ error: 'Podaj swój pseudonim (min. 2 znaki).' });
+
+  const g = E.createGame({ name, mafiaCount: Math.min(10, Number(mafiaCount) || 2), revealRoles, autopilot }, new Set(games.keys()));
+  g.password = String(password).trim().slice(0, 40);
+  let p;
+  try {
+    p = E.addPlayer(g, nick, { isHost: true });
+  } catch (e) {
+    if (e instanceof GameError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+  games.set(g.code, g);
+  recent.push(now);
+  createLog.set(ip, recent);
+  commit(g);
+  res.json({ code: g.code, token: p.token, playerId: p.id, nick: p.nick });
+});
+
+// Forget old rate-limit entries.
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, ts] of createLog) if (!ts.some((t) => now - t < CREATE_WINDOW_MS)) createLog.delete(ip);
+}, CREATE_WINDOW_MS).unref();
 
 app.get('/api/games/:code', (req, res) => {
   const g = findGame(req.params.code);
