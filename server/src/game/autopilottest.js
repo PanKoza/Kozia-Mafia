@@ -201,3 +201,18 @@ ensureAuto(old);
 assert.equal(old.settings.auto.enabled, false);
 
 console.log('✅ autopilot OK');
+
+/* Rematch: after the end, back to the lobby with the same players, everything wiped */
+E.endGame(g, null);
+const tokens = g.players.map((p) => p.token);
+E.newGame(g);
+assert.equal(g.status, 'lobby');
+assert.equal(g.gameNo, 2);
+assert.deepEqual(g.players.map((p) => p.token), tokens);
+assert.ok(g.players.every((p) => p.alive && !p.role && !p.cards.length && !p.inbox.length));
+assert.equal(g.players.find((p) => p.isHost).nick, 'Host');
+assert.ok(!g.sheriffId && !g.awardedCards.length && !g.minigameHistory.length);
+assert.throws(() => E.newGame(g), /po zakończeniu/);
+E.startGame(g);
+assert.equal(g.players.filter((p) => p.role === 'mafia').length, 2);
+console.log('✅ nowa gra OK');

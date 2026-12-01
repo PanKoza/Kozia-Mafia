@@ -97,7 +97,8 @@ function ConnectionBar({ connected }) {
 
 function PlayerApp({ code, state, act, hostAct, connected, toast }) {
   const { me, game } = state;
-  const onboardKey = `onboard:${code}:${me.id}`;
+  // New key for every rematch → everyone sees the intro, rules and their new role again.
+  const onboardKey = `onboard:${code}:${me.id}${game.gameNo > 1 ? `:${game.gameNo}` : ''}`;
   const [onboarded, setOnboarded] = useState(() => flags.get(onboardKey));
   const [tab, setTab] = useState('game');
   const [splash, setSplash] = useState(null);
@@ -176,7 +177,7 @@ function PlayerApp({ code, state, act, hostAct, connected, toast }) {
       />
     );
 
-  if (game.status === 'ended') return <EndScreen state={state} />;
+  if (game.status === 'ended') return <EndScreen state={state} hostAct={hostAct} />;
 
   const night = game.phase === 'night';
 

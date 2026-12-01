@@ -291,6 +291,7 @@ const ADMIN_ACTIONS = {
   end_game: (g, a) => E.endGame(g, a.winner ?? null),
   announce: (g, a) => E.announce(g, a.text),
   set_host: (g, a) => E.setHost(g, a.playerId, a.isHost),
+  new_game: (g) => E.newGame(g),
   auto_settings: (g, a) => updateAutoSettings(g, a.settings),
   auto_skip: (g) => autopilotTick(g, { force: true }),
 };
@@ -308,6 +309,7 @@ const HOST_ACTIONS = {
   announce: ADMIN_ACTIONS.announce,
   minigame_close: ADMIN_ACTIONS.minigame_close,
   end_game: (g) => E.endGame(g, null),
+  new_game: ADMIN_ACTIONS.new_game,
 };
 
 io.on('connection', (socket) => {

@@ -183,6 +183,47 @@ export function endGame(g, winner) {
   notify(g, 'all', 'Koniec gry!', txt);
 }
 
+/**
+ * After the game ended: back to the lobby with the same code, players and settings (a rematch).
+ * Everyone stays connected; roles, cards and history are wiped.
+ */
+export function newGame(g) {
+  if (g.status !== 'ended') fail('Nową grę można zacząć dopiero po zakończeniu bieżącej.');
+  Object.assign(g, {
+    gameNo: (g.gameNo || 1) + 1,
+    status: 'lobby',
+    phase: 'lobby',
+    day: 0,
+    winner: null,
+    bodyguardId: null,
+    sheriffId: null,
+    medicId: null,
+    medicUsed: false,
+    awardedCards: [],
+    vote: null,
+    lastVote: null,
+    night: null,
+    lastNight: null,
+    minigame: null,
+    minigameHistory: [],
+    feed: [],
+    mafiaChat: [],
+    timer: null,
+  });
+  for (const p of g.players)
+    Object.assign(p, {
+      role: null,
+      alive: true,
+      revealedRole: null,
+      cards: [],
+      effects: { doubleVote: false, immunity: false, mafiaShield: false, veto: false },
+      sheriffLastDay: null,
+      inbox: [],
+    });
+  pushFeed(g, `🔁 Nowa gra (nr ${g.gameNo})! Ci sami goście, nowe role. Czekamy na start.`, 'phase');
+  notify(g, 'all', 'Nowa gra!', 'Host zaczyna kolejną rozgrywkę – wróć do poczekalni.');
+}
+
 export function hostEliminate(g, playerId) {
   requireRunning(g);
   const p = getPlayer(g, playerId);

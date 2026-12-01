@@ -31,6 +31,7 @@ export default function RaceGame({ state, act }) {
         </Badge>
       </GameHeader>
 
+      {mg.stage !== 'betting' && mg.myBet && <MyBet mg={mg} />}
       {mg.stage === 'betting' ? <Betting mg={mg} run={run} busy={busy} /> : <Track positions={mg.positions} myBet={mg.myBet} />}
 
       {mg.stage === 'turns' && (myTurn ? <MyTurn mg={mg} run={run} busy={busy} /> : <WaitingTurn mg={mg} nick={nick} />)}
@@ -84,6 +85,58 @@ function Betting({ mg, run, busy }) {
         </p>
       </Panel>
     </>
+  );
+}
+
+/* ------------------------------ my bet ------------------------------ */
+
+const PLACE_PTS = { 1: 3, 2: 2, 3: 1 };
+
+/** Your two animals: where they are, their place right now and what they'd score if the race ended now. */
+function MyBet({ mg }) {
+  const order = [...ANIMALS].sort((a, b) => mg.positions[b] - mg.positions[a]);
+  // Shared position = shared place (shown as the better one).
+  const placeOf = (a) => 1 + order.filter((x) => mg.positions[x] > mg.positions[a]).length;
+  const [a, b] = mg.myBet;
+  const pa = placeOf(a);
+  const pb = placeOf(b);
+  const pts = (PLACE_PTS[pa] || 0) + (PLACE_PTS[pb] || 0) + (pa <= 3 && pb <= 3 ? 1 : 0);
+  const immunity = pa <= 2 && pb <= 2;
+  return (
+    <Panel className="!border-gold/50">
+      <div className="flex items-center justify-between mb-3">
+        <Label>
+          <span className="text-gold">Twój zakład</span>
+        </Label>
+        <span className="font-mono text-[10px] text-cream/40">widzisz tylko Ty</span>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {mg.myBet.map((x) => {
+          const place = placeOf(x);
+          const pos = Math.min(mg.positions[x], RACE_FIELDS + 1);
+          return (
+            <div key={x} className="rounded-[3px] bg-gold/10 border border-gold/40 px-3 py-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-3xl leading-none">{E(x)}</span>
+                <div className="min-w-0">
+                  <div className="font-semibold leading-tight">{ANIMAL_INFO[x].name}</div>
+                  <div className="font-mono text-[11px] text-cream/55">{pos > RACE_FIELDS ? 'na mecie' : pos === 0 ? 'na starcie' : `pole ${pos}/${RACE_FIELDS}`}</div>
+                </div>
+              </div>
+              <div className="mt-2 h-1.5 bg-cream/10">
+                <div className="h-full bg-gold transition-[width] duration-700" style={{ width: `${(pos / (RACE_FIELDS + 1)) * 100}%` }} />
+              </div>
+              <div className={`mt-1.5 font-display text-lg leading-none ${place <= 3 ? 'text-gold' : 'text-cream/45'}`}>{place}. miejsce</div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="font-mono text-[11px] text-cream/55 mt-3">
+        Gdyby wyścig skończył się teraz: <b className="text-cream">+{pts} pkt</b>
+        {immunity && <span className="text-gold"> + immunitet</span>}
+        {mg.final ? '' : '. Pilnuj ich żetonów!'}
+      </p>
+    </Panel>
   );
 }
 

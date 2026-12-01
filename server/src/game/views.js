@@ -74,6 +74,7 @@ export function playerView(g, p) {
       awardedCards: g.awardedCards,
       feed: g.feed.slice(-80),
       lastVote: g.lastVote,
+      gameNo: g.gameNo || 1,
       timer: timerView(g, p),
       autopilot: !!g.settings.auto?.enabled,
     },

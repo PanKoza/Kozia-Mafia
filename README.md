@@ -69,6 +69,7 @@ New Project → repozytorium → `Root Directory: client`, framework Vite. Zmien
    - **🏛️ Obrady miasta**: wszyscy głosują, najwięcej głosów = eliminacja (remis/wstrzymanie = nikt).
    - **🌙 Noc mafii**: mafia wybiera ofiarę (głosy na żywo + tajny czat), Ochroniarz chroni.
 5. Gra kończy się automatycznie: brak mafii → wygrywają Obywatele; mafii tyle co obywateli → wygrywa Mafia.
+6. **Nowa gra:** na ekranie końcowym host klika „Nowa gra” (albo w panelu `/admin` „Nowa gra (ci sami gracze)”). Wszyscy wracają do poczekalni pod tym samym linkiem, role, karty i kronika są czyszczone, a po starcie każdy znów przechodzi samouczek i odsłania nową rolę.
 
 ### Autopilot (gra toczy się sama)
 Domyślnie włączony w nowych grach. Serwer sam prowadzi grę i przełącza rundy i etapy mini-gier:
@@ -125,6 +126,7 @@ Kilka rund (domyślnie 4, ostatnia liczy się x2). Co rundę losowe pary (bez po
 Pies, Koń, Żółw, Zając i Orzeł. Każdy obstawia w tajemnicy 2 zwierzęta, a pozostałe 3 żetony trafiają do puli ruchu (im więcej osób obstawi zwierzę, tym mniej jego żetonów w puli). Tor: start, 12 pól, meta.
 - W swojej turze gracz pobiera 3 losowe żetony z puli rundy i kładzie je na polach 1, 2 i 3. Gdy wszyscy skończą, na każdym polu rusza się zwierzę z **największą unikalną** liczbą żetonów (remisy odpadają) o tyle pól, ile wynosi numer pola.
 - Kolejność graczy jest losowana na początku każdej rundy. Jedna osoba na rundę może spasować (nie pobiera żetonów) – w kolejnej rundzie rusza się ostatnia.
+- W trakcie wyścigu każdy widzi panel **Twój zakład**: swoje dwa zwierzęta, ich pole i obecne miejsce oraz ile punktów dałyby, gdyby wyścig skończył się teraz.
 - Koniec, gdy pierwsze zwierzę minie metę. Za obstawione zwierzęta: 1. miejsce +3, 2. +2, 3. +1, oba na podium +1. Oba na 1. i 2. miejscu = immunitet w najbliższych obradach. Najwięcej punktów nominuje Medyka, najmniej – zostaje ogłoszony kandydatem do eliminacji.
 
 ## Zapamiętywanie sesji

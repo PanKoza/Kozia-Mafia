@@ -1,13 +1,13 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import LightRays from '../components/bits/LightRays.jsx';
 import SplitText from '../components/bits/SplitText.jsx';
 import Icon from '../components/Icon.jsx';
 import { GoatMark } from '../components/Logo.jsx';
-import { Rule } from '../components/ui.jsx';
+import { Button, Rule, useAction } from '../components/ui.jsx';
 import { HAPTIC, vibrate } from '../lib/haptics.js';
 import { gsap, useGSAP } from '../lib/motion.js';
 
-export default function EndScreen({ state }) {
+export default function EndScreen({ state, hostAct }) {
   const { game, players, me } = state;
   const mafiaWon = game.winner === 'mafia';
   const iWon = game.winner && (me.role === 'mafia') === mafiaWon;
@@ -75,7 +75,39 @@ export default function EndScreen({ state }) {
           ))}
         </div>
         <Rule className="mt-8 opacity-60">Dziękujemy za grę</Rule>
+        {me.isHost ? (
+          <Rematch hostAct={hostAct} count={players.length} />
+        ) : (
+          <p className={`mt-6 font-mono text-xs ${mafiaWon ? 'text-cream/50' : 'text-ink/60'}`}>Jeśli host zacznie nową grę, trafisz od razu do poczekalni.</p>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** Host only: same code, same players, fresh roles – everybody lands back in the lobby. */
+function Rematch({ hostAct, count }) {
+  const [sure, setSure] = useState(false);
+  const [run, busy] = useAction(() => hostAct('new_game'));
+  return (
+    <div className="mt-6 space-y-2">
+      {sure ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="ghost" onClick={() => setSure(false)}>
+            Anuluj
+          </Button>
+          <Button variant="gold" icon="play" busy={busy} onClick={() => run().catch(() => setSure(false))}>
+            Tak, nowa gra
+          </Button>
+        </div>
+      ) : (
+        <Button variant="gold" className="w-full text-lg py-4" icon="play" onClick={() => setSure(true)}>
+          Nowa gra
+        </Button>
+      )}
+      <p className="font-mono text-[11px] opacity-60">
+        {sure ? `Wszyscy (${count}) wrócą do poczekalni. Role, karty i kronika zostaną wyczyszczone.` : 'Ci sami gracze, ten sam link – nowe role.'}
+      </p>
     </div>
   );
 }

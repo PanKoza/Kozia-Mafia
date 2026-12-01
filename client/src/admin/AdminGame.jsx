@@ -237,6 +237,14 @@ function Control({ g, act, connected }) {
                 </div>
               ))}
             </div>
+            <Button
+              className="w-full mt-5"
+              icon="play"
+              busy={busy}
+              onClick={() => ask('Zacząć nową grę z tymi samymi graczami? Wszyscy wrócą do poczekalni, role i karty zostaną wyczyszczone.', () => run('new_game', {}, 'Nowa gra – poczekalnia otwarta'))}
+            >
+              Nowa gra (ci sami gracze)
+            </Button>
           </Panel>
         )}
 
