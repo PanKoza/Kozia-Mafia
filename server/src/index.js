@@ -6,7 +6,7 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import { Server } from 'socket.io';
 
-import { autopilotTick, ensureAuto, updateAutoSettings } from './game/autopilot.js';
+import { autopilotTick, ensureAuto, setReady, updateAutoSettings } from './game/autopilot.js';
 import * as E from './game/engine.js';
 import * as M from './game/minigames.js';
 import { GameError } from './game/util.js';
@@ -259,6 +259,7 @@ const PLAYER_ACTIONS = {
   race: (g, p, a) => M.raceAction(g, p, a),
   trust_choose: (g, p, a) => M.trustChoose(g, p, a),
   medic_revive: (g, p, a) => E.medicRevive(g, p, a.targetId),
+  ready: (g, p, a) => setReady(g, p, a.ready !== false),
 };
 
 const ADMIN_ACTIONS = {

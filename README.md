@@ -71,10 +71,14 @@ New Project → repozytorium → `Root Directory: client`, framework Vite. Zmien
 5. Gra kończy się automatycznie: brak mafii → wygrywają Obywatele; mafii tyle co obywateli → wygrywa Mafia.
 
 ### Autopilot (gra toczy się sama)
-Domyślnie włączony w nowych grach. Serwer sam prowadzi dzień: **poranek → mini-gra → dyskusja → obrady miasta → wyniki → noc → kolejny dzień**, a w mini-grach przełącza rundy i etapy. Każdy etap ma licznik widoczny u góry ekranu u wszystkich graczy.
+Domyślnie włączony w nowych grach. Serwer sam prowadzi grę i przełącza rundy i etapy mini-gier:
+- **Dzień 1 (otwarcie):** po kolei mini-gry o wszystkie wolne role (Wojna → Szeryf, Targ → Ochroniarz, Wyścig → Medyk), a zaraz potem **pierwsza noc mafii** – w dniu 1 nie ma obrad.
+- **Kolejne dni:** poranek → mini-gra (o karty albo o rolę, która się zwolniła) → dyskusja → **obrady miasta** → wyniki → noc → kolejny dzień. Każdy etap ma licznik widoczny u góry ekranu u wszystkich graczy.
 - Gdy wszyscy już zdecydowali (oddali głosy, mafia zgodnie wybrała cel i Ochroniarz kogoś chroni, wszyscy obstawili/podali ceny/zagrali), licznik skraca się do 8 s.
-- Mini-gry są losowane: najpierw o wolne role (Wojna → Szeryf, Targ → Ochroniarz, Wyścig → Medyk), potem o niezdobyte karty. Liczbę mini-gier dziennie (0–3), wszystkie czasy i listę gier w losowaniu ustawia się w panelu.
+- Mini-gry są losowane: najpierw o wolne role, potem o niezdobyte karty. Liczbę mini-gier dziennie od dnia 2 (0–3), wszystkie czasy i listę gier w losowaniu ustawia się w panelu.
 - Kto nie zdąży: w Wojnie pojedynek przepada, w Pakcie liczy się współpraca, w Wyścigu żetony są rozkładane losowo, w Pokerze następuje czekanie/pas, a zwycięzca, który nie nominuje w czasie, nominuje sam siebie.
+- **Jestem gotowy** – każdy gracz biorący udział w etapie może kliknąć przycisk obok licznika (widać np. 5/7). Gdy gotowi są wszyscy żywi uczestnicy, odliczanie kończy się od razu; kliknięcie ponownie cofa gotowość. Przycisku nie ma, gdy czeka się na ruch jednej osoby (tura w Wyścigu, ruch w Pokerze, nominacja).
+- **Zasady przed każdą mini-grą:** gdy mini-gra startuje, każdy telefon pokazuje animowane intro (kurtyna, tytuł, nagroda) i zasady krok po kroku. Serwer daje na to osobny czas (domyślnie 30 s, `0` wyłącza przerwę); gdy wszyscy klikną „Rozumiem – gram!”, gra rusza od razu. Zasady wszystkich mini-gier są też w zakładce *Zasady*.
 - **Dalej teraz** pomija bieżący licznik (działa też przy wyłączonym autopilocie – wtedy gra jest prowadzona tylko tym przyciskiem albo klasycznie z panelu).
 - Gry zapisane przed wprowadzeniem autopilota startują z nim wyłączonym.
 

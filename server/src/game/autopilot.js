@@ -25,6 +25,7 @@ const LIMITS = {
   skill: [30, 900],
   casino: [60, 3600],
   nomination: [15, 600],
+  intro: [0, 180],
 };
 
 export { AUTO_DEFAULTS };
@@ -66,15 +67,20 @@ export function updateAutoSettings(g, patch = {}) {
 
 /** What can still be played: unassigned roles first, then unclaimed cards. */
 export function minigameCandidates(g, s = ensureAuto(g)) {
+  const roles = roleCandidates(g, s);
+  return roles.length ? roles : Object.keys(CARDS)
+    .filter((c) => s.games.includes(c) && !g.awardedCards.includes(c))
+    .map((card) => ({ kind: 'skill', card }));
+}
+
+/** Minigames for special roles nobody holds (and the autopilot may pick). */
+export function roleCandidates(g, s = ensureAuto(g)) {
   const on = (k) => s.games.includes(k);
   const roles = [];
   if (on('war') && !g.sheriffId) roles.push({ kind: 'war', rewardRole: 'sheriff', rounds: 4 });
   if (on('market') && !g.bodyguardId) roles.push({ kind: 'market', rewardRole: 'bodyguard' });
   if (on('race') && !g.medicId && !g.medicUsed) roles.push({ kind: 'race' });
-  const cards = Object.keys(CARDS)
-    .filter((c) => on(c) && !g.awardedCards.includes(c))
-    .map((card) => ({ kind: 'skill', card }));
-  return roles.length ? roles : cards;
+  return roles;
 }
 
 /* ------------------------------------------------------------------ */
@@ -112,7 +118,24 @@ export function nextStep(g, now = Date.now()) {
   if (g.phase === 'day') {
     if (g.lastVote?.day === g.day)
       return { key: `dusk:${g.day}`, sec: s.voteResult, label: 'Zapada noc', run: () => E.startNight(g) };
-    const played = (g.minigameHistory || []).filter((h) => h.day === g.day).length;
+    const today = (g.minigameHistory || []).filter((h) => h.day === g.day);
+    const played = today.length;
+
+    // Opening (day 1): hand out every free special role through its minigame, then straight to the first night.
+    if (g.day === 1) {
+      // A role game the host aborted today isn't restarted over and over.
+      const roles = roleCandidates(g, s).filter((o) => !today.some((h) => h.type === o.kind));
+      if (roles.length)
+        return {
+          key: `day:1:role${played}`,
+          sec: played ? s.result : s.morning,
+          label: 'Mini-gra o rolę',
+          run: () => M.startMinigame(g, pickRandom(roleCandidates(g, s).filter((o) => !today.some((h) => h.type === o.kind)))),
+        };
+      return { key: 'day:1:night', sec: s.morning, label: 'Pierwsza noc', run: () => E.startNight(g) };
+    }
+
+    // Next days: night is over → morning minigame(s) → discussion → city vote → night.
     if (played < s.perDay && minigameCandidates(g, s).length)
       return {
         key: `day:${g.day}:mg${played}`,
@@ -137,7 +160,13 @@ function minigameStep(g, mg, s, now) {
   if (mg.stage === 'finished') return { key: base, sec: s.result, label: 'Koniec mini-gry', run: () => M.closeMinigame(g) };
   if (mg.stage === 'nomination')
     // No decision in time → the winner nominates themself.
-    return { key: base, sec: s.nomination, label: 'Nominacja', run: () => M.hostNominate(g, mg.winnerId) };
+    return { key: base, sec: s.nomination, label: 'Nominacja', noReady: true, run: () => M.hostNominate(g, mg.winnerId) };
+
+  // Everyone watches the animated rules first; the game's own countdowns start afterwards.
+  if (mg.introDone === false) {
+    if (!s.intro) mg.introDone = true;
+    else return { key: `mg:${mg.id}:intro`, sec: s.intro, label: 'Zasady mini-gry', run: () => (mg.introDone = true) };
+  }
 
   const lastRound = mg.round >= mg.totalRounds;
 
@@ -168,7 +197,7 @@ function minigameStep(g, mg, s, now) {
       return { key: base, sec: s.decision, done, label: 'Start wyścigu', run: adv };
     }
     if (mg.stage === 'turns' && mg.turn)
-      return { key: `${base}:${mg.turnIdx}:${mg.turn.playerId}`, sec: s.turn, label: `Tura: ${nick(g, mg.turn.playerId)}`, run: () => autoRaceTurn(g, mg) };
+      return { key: `${base}:${mg.turnIdx}:${mg.turn.playerId}`, sec: s.turn, label: `Tura: ${nick(g, mg.turn.playerId)}`, noReady: true, run: () => autoRaceTurn(g, mg) };
     if (mg.stage === 'round_result') return { key: base, sec: s.result, label: 'Następna runda', run: adv };
   }
 
@@ -198,15 +227,15 @@ function pokerStep(g, mg, s, now, base) {
   const pk = mg.poker;
   mg.endsAt ??= now + s.casino * 1000;
   const main = { at: mg.endsAt, label: 'Zamknięcie stołu' };
-  const finish = { key: `${base}:end`, sec: 0, label: 'Zamknięcie stołu', run: () => M.advanceMinigame(g) };
+  const finish = { key: `${base}:end`, sec: 0, label: 'Zamknięcie stołu', noReady: true, run: () => M.advanceMinigame(g) };
   if (now >= mg.endsAt) return finish;
   const h = pk.hand;
   if (!handInProgress(pk)) {
     if (pk.seats.filter((id) => pk.chips[id] > 0).length < 2) return { ...finish, sec: s.result };
-    return { key: `${base}:h${pk.handNo}:next`, sec: Math.min(s.result, 10), label: 'Następne rozdanie', main, run: () => M.pokerHost(g, 'next') };
+    return { key: `${base}:h${pk.handNo}:next`, sec: Math.min(s.result, 10), label: 'Następne rozdanie', noReady: true, main, run: () => M.pokerHost(g, 'next') };
   }
   if (h.toAct)
-    return { key: `${base}:h${pk.handNo}:${h.street}:${h.toAct}`, sec: s.turn, label: `Ruch: ${nick(g, h.toAct)}`, main, run: () => M.pokerHost(g, 'force') };
+    return { key: `${base}:h${pk.handNo}:${h.street}:${h.toAct}`, sec: s.turn, label: `Ruch: ${nick(g, h.toAct)}`, noReady: true, main, run: () => M.pokerHost(g, 'force') };
   return null;
 }
 
@@ -248,12 +277,21 @@ export function autopilotTick(g, { now = Date.now(), force = false, depth = 0 } 
     t.main = st.main ?? null;
     changed = true;
   }
+  // "Gotowy" – when every player who takes part has pressed it, the countdown ends right away.
+  t.readyable = !st.noReady;
+  t.ready ??= [];
+  const voters = readyVoters(g);
+  const allReady = t.readyable && voters.length > 0 && voters.every((id) => t.ready.includes(id));
+  if (allReady && !t.allReady) {
+    t.allReady = true;
+    pushFeed(g, '✅ Wszyscy gotowi – idziemy dalej.', 'info');
+  }
   if (st.done && t.deadline > now + GRACE_MS) {
     t.deadline = now + GRACE_MS;
     t.early = true;
     changed = true;
   }
-  if (!force && now < t.deadline) return changed;
+  if (!force && !allReady && now < t.deadline) return changed;
 
   try {
     st.run();
@@ -271,10 +309,35 @@ export function autopilotTick(g, { now = Date.now(), force = false, depth = 0 } 
   return true;
 }
 
-/** Player/admin-safe description of the countdown. */
-export function timerView(g) {
+/** Who counts for "everyone ready": the minigame's living participants, otherwise all living players. */
+export function readyVoters(g) {
+  const ids = g.minigame ? g.minigame.participants : g.players.map((p) => p.id);
+  return ids.filter((id) => getPlayer(g, id)?.alive);
+}
+
+/** Player toggles "Gotowy" for the current countdown. */
+export function setReady(g, p, ready = true) {
+  const t = g.timer;
+  if (g.status !== 'running' || !t) fail('Teraz nie ma odliczania.');
+  if (!t.readyable) fail('Na tym etapie czeka się na ruch konkretnej osoby.');
+  if (!readyVoters(g).includes(p.id)) fail('Nie bierzesz udziału w tym etapie.');
+  t.ready ??= [];
+  t.ready = t.ready.filter((id) => id !== p.id);
+  if (ready) t.ready.push(p.id);
+}
+
+/** Player/admin-safe description of the countdown (+ "ready" state of the viewer, if given). */
+export function timerView(g, viewer = null) {
   const t = g.timer;
   if (!t) return null;
-  if (t.main) return { deadline: t.main.at, label: t.main.label, sub: { deadline: t.deadline, label: t.label } };
-  return { deadline: t.deadline, label: t.label, early: !!t.early };
+  const base = t.main
+    ? { deadline: t.main.at, label: t.main.label, sub: { deadline: t.deadline, label: t.label } }
+    : { deadline: t.deadline, label: t.label, early: !!t.early };
+  if (!t.readyable) return base;
+  const voters = readyVoters(g);
+  const ready = (t.ready ?? []).filter((id) => voters.includes(id));
+  return {
+    ...base,
+    ready: { count: ready.length, total: voters.length, me: viewer ? ready.includes(viewer.id) : false, canVote: !!viewer && voters.includes(viewer.id) },
+  };
 }

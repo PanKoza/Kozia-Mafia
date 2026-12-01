@@ -16,6 +16,7 @@ const FIELDS = [
   ['skill', 'Gry zręcznościowe', 'min'],
   ['casino', 'Poker i Blackjack', 'min'],
   ['nomination', 'Nominacja zwycięzcy', 's'],
+  ['intro', 'Zasady przed mini-grą (animacja)', 's'],
 ];
 
 export const AUTO_GAME_LABELS = {
@@ -77,7 +78,7 @@ export default function AutoSettings({ auto, onChange, tone = 'dark', open = fal
       <details open={open} className={`rounded-[3px] border ${dark ? 'border-cream/10' : 'border-ink/20'} px-3 py-2`}>
         <summary className={`text-sm cursor-pointer ${muted}`}>Czasy i mini-gry</summary>
         <div className="flex items-center justify-between gap-3 py-2">
-          <span className="text-sm">Mini-gier dziennie</span>
+          <span className="text-sm">Mini-gier dziennie (od dnia 2)</span>
           <span className="inline-flex items-center gap-2">
             <button type="button" className={`w-7 h-7 rounded-[3px] ${inputCls}`} onClick={() => save({ perDay: Math.max(0, auto.perDay - 1) })}>
               <Icon name="minus" size={14} className="mx-auto" />
@@ -97,7 +98,7 @@ export default function AutoSettings({ auto, onChange, tone = 'dark', open = fal
           ))}
         </div>
         <div className={`mt-4 mb-1 text-xs uppercase tracking-widest ${muted}`}>Mini-gry w losowaniu</div>
-        <p className={`text-[11px] ${muted} mb-2`}>Najpierw gry o wolne role, potem o niezdobyte karty.</p>
+        <p className={`text-[11px] ${muted} mb-2`}>Dzień 1: gry o wszystkie wolne role, potem pierwsza noc. Od dnia 2: najpierw role, które się zwolniły, potem niezdobyte karty.</p>
         <div className="grid grid-cols-1 gap-1">
           {Object.entries(AUTO_GAME_LABELS).map(([k, label]) => (
             <label key={k} className="flex items-center gap-2 text-sm">

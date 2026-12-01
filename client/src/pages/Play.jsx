@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import DarkVeil from '../components/bits/DarkVeil.jsx';
-import Countdown from '../components/Countdown.jsx';
+import Countdown, { ReadyButton } from '../components/Countdown.jsx';
 import Icon from '../components/Icon.jsx';
 import { GoatMark } from '../components/Logo.jsx';
 import { Spinner, useToast } from '../components/ui.jsx';
@@ -12,12 +12,13 @@ import { flags, session } from '../lib/storage.js';
 import { useGame } from '../lib/useGame.js';
 import EndScreen from '../player/EndScreen.jsx';
 import FeedTab from '../player/FeedTab.jsx';
-import { HostSheet } from '../player/HostPanel.jsx';
+import { HostSheet, SkipButton } from '../player/HostPanel.jsx';
 import GameTab from '../player/GameTab.jsx';
 import Lobby from '../player/Lobby.jsx';
 import MafiaTab from '../player/MafiaTab.jsx';
 import Onboarding from '../player/Onboarding.jsx';
 import PhaseSplash from '../player/PhaseSplash.jsx';
+import MinigameIntro from '../player/games/MinigameIntro.jsx';
 import PlayersTab from '../player/PlayersTab.jsx';
 import PowersTab from '../player/PowersTab.jsx';
 import { RulesList } from '../player/rules.jsx';
@@ -125,6 +126,16 @@ function PlayerApp({ code, state, act, hostAct, connected, toast }) {
     prevMg.current = state.minigame?.id;
   }, [state.minigame?.id]);
 
+  /* Every new minigame opens with an animated rules intro (once per minigame and device). */
+  const mg = state.minigame;
+  const [introSeen, setIntroSeen] = useState(0);
+  const introKey = mg ? `mgintro:${code}:${mg.id}` : null;
+  const showIntro = !!mg && !flags.get(introKey) && !['nomination', 'finished'].includes(mg.stage);
+  const closeIntro = useCallback(() => {
+    if (introKey) flags.set(introKey);
+    setIntroSeen((n) => n + 1);
+  }, [introKey]);
+
   /* New private messages → telegram */
   const lastInbox = useRef(me.inbox.at(-1)?.id);
   useEffect(() => {
@@ -178,6 +189,7 @@ function PlayerApp({ code, state, act, hostAct, connected, toast }) {
       )}
       <ConnectionBar connected={connected} />
       {splash && <PhaseSplash key={splash.id} {...splash} onDone={() => setSplash(null)} />}
+      {showIntro && !splash && <MinigameIntro key={mg.id + introSeen} state={state} act={act} onDone={closeIntro} />}
 
       {/* Header – masthead */}
       <header className="sticky top-0 z-30 bg-ink/85 backdrop-blur-md border-b border-cream/10 safe-top">
@@ -201,9 +213,17 @@ function PlayerApp({ code, state, act, hostAct, connected, toast }) {
             </button>
           )}
         </div>
-        {game.timer && (
-          <div className="max-w-md mx-auto px-4 pb-2 -mt-1">
-            <Countdown timer={game.timer} serverTime={state.serverTime} compact />
+        {(game.timer || me.isHost) && (
+          <div className="max-w-md mx-auto px-4 pb-2 -mt-1 flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              {game.timer ? (
+                <Countdown timer={game.timer} serverTime={state.serverTime} compact />
+              ) : (
+                <span className="font-mono text-[11px] text-cream/40">{game.autopilot ? 'Brak odliczania' : 'Autopilot wyłączony – prowadzisz ręcznie'}</span>
+              )}
+            </div>
+            <ReadyButton timer={game.timer} act={act} />
+            {me.isHost && <SkipButton hostAct={hostAct} />}
           </div>
         )}
       </header>

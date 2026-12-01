@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from './Icon.jsx';
+import { useAction } from './ui.jsx';
+import { HAPTIC, vibrate } from '../lib/haptics.js';
 
 /** Server clock offset, so countdowns match on every phone even when device clocks differ. */
 function useNow(serverTime) {
@@ -36,5 +38,31 @@ export default function Countdown({ timer, serverTime, className = '', compact =
         </span>
       )}
     </div>
+  );
+}
+
+/**
+ * "Gotowy" – every player can end the wait: once all who take part are ready, the countdown is skipped.
+ * Tap again to take it back.
+ */
+export function ReadyButton({ timer, act, className = '' }) {
+  const [run, busy] = useAction((ready) => act('ready', { ready }).then(() => vibrate(HAPTIC.ok)));
+  const r = timer?.ready;
+  if (!r?.canVote) return null;
+  return (
+    <button
+      disabled={busy}
+      onClick={() => run(!r.me).catch(() => {})}
+      className={`shrink-0 inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1 font-cond uppercase tracking-[0.12em] text-[11px] transition-colors disabled:opacity-50 ${
+        r.me ? 'bg-green-600/90 text-cream border-green-500' : 'border-cream/40 text-cream'
+      } ${className}`}
+      title="Gdy wszyscy będą gotowi, odliczanie się skończy"
+    >
+      <Icon name="check" size={13} />
+      {r.me ? 'Gotowy' : 'Jestem gotowy'}
+      <span className="font-mono normal-case tracking-normal opacity-75">
+        {r.count}/{r.total}
+      </span>
+    </button>
   );
 }

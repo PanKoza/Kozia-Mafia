@@ -37,7 +37,13 @@ function requireParticipant(mg, p) {
 /* Start / close (host)                                                */
 /* ------------------------------------------------------------------ */
 
-export function startMinigame(g, { kind, rewardRole, card, rounds }) {
+/** Starts a minigame; players first see its animated rules (see autopilot intro). */
+export function startMinigame(g, opts = {}) {
+  createMinigame(g, opts);
+  if (g.minigame) g.minigame.introDone = false;
+}
+
+function createMinigame(g, { kind, rewardRole, card, rounds }) {
   if (g.status !== 'running') fail('Gra nie jest w toku.');
   if (g.phase !== 'day') fail('Mini-gry rozgrywa się w dzień.');
   if (g.minigame) fail('Inna mini-gra już trwa.');

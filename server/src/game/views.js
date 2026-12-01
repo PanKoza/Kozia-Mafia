@@ -74,7 +74,7 @@ export function playerView(g, p) {
       awardedCards: g.awardedCards,
       feed: g.feed.slice(-80),
       lastVote: g.lastVote,
-      timer: timerView(g),
+      timer: timerView(g, p),
       autopilot: !!g.settings.auto?.enabled,
     },
     // Host-player gets the lobby essentials and the autopilot settings – never anything secret.
@@ -102,6 +102,7 @@ function minigamePlayerView(g, p) {
     winnerId: mg.type === 'skill' || mg.type === 'trust' ? (mg.winnerId === p.id ? p.id : null) : mg.winnerId,
     nomineeId: mg.nomineeId ?? null,
     tiebreak: mg.tiebreak ?? null,
+    intro: mg.introDone === false, // animated rules are being shown
   };
 
   if (mg.type === 'war') {

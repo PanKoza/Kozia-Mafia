@@ -194,3 +194,9 @@ html.lenis body {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Minigame intro – story-style progress bar */
+@keyframes km-intro-bar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}

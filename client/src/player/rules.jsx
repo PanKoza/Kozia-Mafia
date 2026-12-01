@@ -1,6 +1,7 @@
 import Icon from '../components/Icon.jsx';
 import { useReveal } from '../lib/motion.js';
 import { CARD_INFO, SPECIAL } from '../lib/labels.js';
+import { MINIGAME_RULES } from './games/MinigameIntro.jsx';
 
 /** Onboarding / rules slides. */
 export const RULE_SLIDES = [
@@ -25,11 +26,22 @@ export const RULE_SLIDES = [
     ),
   },
   {
+    icon: 'clock',
+    title: 'Przebieg gry',
+    body: (
+      <>
+        <p><b>Dzień 1:</b> mini-gry o role specjalne, a potem pierwsza <b>noc mafii</b>.</p>
+        <p className="mt-3"><b>Każdy kolejny dzień:</b> poranek → mini-gra → dyskusja → <b>obrady miasta</b> → noc.</p>
+        <p className="mt-3">Gra toczy się sama – licznik u góry ekranu pokazuje, co i kiedy będzie dalej. Gdy wszyscy klikną <b>Jestem gotowy</b>, nie czekacie do końca.</p>
+      </>
+    ),
+  },
+  {
     icon: 'ballot',
     title: 'Obrady miasta',
     body: (
       <>
-        <p>Każdego dnia host zwołuje <b>obrady</b>. Żywi gracze głosują w aplikacji, kogo wyrzucić.</p>
+        <p>Po każdej nocy (od dnia 2) zbieracie się na <b>obrady</b>. Żywi gracze głosują w aplikacji, kogo wyrzucić.</p>
         <p className="mt-3">Najwięcej głosów – odpada. Remis lub przewaga „wstrzymuję się” – nikt.</p>
       </>
     ),
@@ -49,7 +61,8 @@ export const RULE_SLIDES = [
     title: 'Mini-gry',
     body: (
       <>
-        <p><b>Wojna</b> i <b>Targ</b> wymagają sojuszy – zwycięzca nominuje kogoś na <b>rolę specjalną</b>.</p>
+        <p><b>Wojna</b>, <b>Targ</b> i <b>Wyścig</b> – zwycięzca nominuje kogoś na <b>rolę specjalną</b>.</p>
+        <p className="mt-3">Przed każdą mini-grą zobaczysz jej zasady krok po kroku.</p>
         <p className="mt-3">Gry o <b>karty</b> dają ułatwienia. Każda karta istnieje tylko raz w grze!</p>
       </>
     ),
@@ -111,6 +124,22 @@ export const RULE_SLIDES = [
   },
 ];
 
+/** Every minigame's rules as extra entries of the rules tab. */
+const MINIGAME_SLIDES = Object.values(MINIGAME_RULES).map((r) => ({
+  icon: r.icon,
+  title: `Mini-gra: ${r.title}`,
+  body: (
+    <ul className="space-y-2">
+      {r.steps.map(([i, t]) => (
+        <li key={t} className="flex gap-2">
+          <Icon name={i} size={16} className="mt-1 shrink-0" />
+          <span>{t}</span>
+        </li>
+      ))}
+    </ul>
+  ),
+}));
+
 export function RulesList() {
   const scope = useReveal([]);
   return (
@@ -119,7 +148,7 @@ export function RulesList() {
         <div className="kicker text-cream/50">Regulamin domu</div>
         <h2 className="font-display text-4xl mt-1">Zasady gry</h2>
       </div>
-      {RULE_SLIDES.map((s, i) => (
+      {[...RULE_SLIDES, ...MINIGAME_SLIDES].map((s, i) => (
         <details key={s.title} data-reveal className="group frame bg-ink-soft open:bg-ink-raised transition-colors">
           <summary className="flex items-center gap-4 cursor-pointer list-none px-4 py-4">
             <span className="font-mono text-xs text-cream/35 w-5">{String(i + 1).padStart(2, '0')}</span>

@@ -84,6 +84,7 @@ export const AUTO_DEFAULTS = {
   skill: 150, // gry zręcznościowe (jedna próba)
   casino: 480, // Poker i Blackjack
   nomination: 60, // zwycięzca wybiera, kogo nominuje
+  intro: 30, // animowane zasady przed każdą mini-grą (0 = bez przerwy)
   games: ['war', 'market', 'race', ...Object.keys(CARDS)],
 };
 

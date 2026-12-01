@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import AutoSettings from '../components/AutoSettings.jsx';
 import Countdown from '../components/Countdown.jsx';
@@ -200,5 +200,38 @@ export function HostSheet({ state, hostAct, open, onClose }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+/**
+ * Host's one-tap skip next to the countdown. First tap arms it ("Na pewno?"), second tap within 3 s
+ * skips – so a vote or the night isn't ended by accident.
+ */
+export function SkipButton({ hostAct, className = '' }) {
+  const toast = useToast();
+  const [armed, setArmed] = useState(false);
+  const [run, busy] = useAction(() => hostAct('auto_skip'));
+  useEffect(() => {
+    if (!armed) return;
+    const id = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(id);
+  }, [armed]);
+  return (
+    <button
+      disabled={busy}
+      onClick={() => {
+        if (!armed) return setArmed(true);
+        setArmed(false);
+        run()
+          .then(() => toast('Pominięto odliczanie', 'success'))
+          .catch(() => {});
+      }}
+      className={`shrink-0 inline-flex items-center gap-1 rounded-[3px] border px-2.5 py-1 font-cond uppercase tracking-[0.12em] text-[11px] transition-colors disabled:opacity-40 ${
+        armed ? 'bg-gold text-ink border-gold' : 'border-gold/50 text-gold'
+      } ${className}`}
+    >
+      <Icon name="arrow" size={13} />
+      {armed ? 'Na pewno?' : 'Pomiń'}
+    </button>
   );
 }

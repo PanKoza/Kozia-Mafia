@@ -1,6 +1,6 @@
 // Autopilot self-test: node src/game/autopilottest.js
 import assert from 'assert/strict';
-import { autopilotTick, ensureAuto, GRACE_MS, minigameCandidates, nextStep, timerView, updateAutoSettings } from './autopilot.js';
+import { autopilotTick, ensureAuto, GRACE_MS, minigameCandidates, nextStep, setReady, timerView, updateAutoSettings } from './autopilot.js';
 import * as E from './engine.js';
 import * as M from './minigames.js';
 import { playerView } from './views.js';
@@ -26,38 +26,70 @@ if (host.role === 'citizen') assert.ok(hv.players.every((p) => p.role === null))
 assert.equal(playerView(g, g.players[1]).host, null);
 
 const s = ensureAuto(g);
-updateAutoSettings(g, { games: ['war'] }); // deterministic: day 1 = War for the sheriff
+updateAutoSettings(g, { games: ['war', 'market'] }); // roles: Sheriff + Bodyguard, no card games
+const runOut = () => {
+  for (let i = 0; i < 300 && g.minigame; i++) {
+    later(Math.max(1, Math.ceil((g.timer.deadline - now) / 1000)));
+    tick();
+  }
+};
+const special = () => [g.sheriffId, g.bodyguardId, g.medicId];
 
-/* Day 1 morning → minigame */
+/* Day 1 opening: every free role is played for, one game after another (nobody plays → self-nominations) */
 assert.ok(tick());
-assert.equal(g.timer.label, 'Mini-gra');
+assert.equal(g.timer.label, 'Mini-gra o rolę');
 assert.equal(timerView(g).deadline, now + s.morning * 1000);
 later(s.morning - 1);
 assert.equal(tick(), false);
 later(1);
 assert.ok(tick());
-assert.equal(g.minigame?.type, 'war');
-assert.equal(g.minigame.rewardRole, 'sheriff');
-assert.equal(g.timer.label, 'Pierwsza runda'); // next countdown already scheduled
+assert.ok(['war', 'market'].includes(g.minigame?.type));
+runOut();
+assert.equal(g.minigame, null);
+assert.equal(g.timer.label, 'Mini-gra o rolę', 'the other role is still free');
+later(s.result);
+tick();
+runOut();
+assert.ok(g.sheriffId && g.bodyguardId, 'both roles handed out on day 1');
+assert.equal(g.day, 1);
 
-/* War runs by itself: negotiation → rounds (nobody plays) → nomination → self-nomination → close */
-for (let i = 0; i < 40 && g.minigame; i++) {
-  later(Math.ceil((g.timer.deadline - now) / 1000));
-  tick();
-}
-assert.equal(g.minigame, null, 'war finished and closed');
-assert.ok(g.sheriffId, 'sheriff nominated automatically');
-assert.equal(g.minigameHistory.at(-1).day, 1);
+/* …then straight to the first night – no city vote on day 1 */
+assert.equal(g.timer.label, 'Pierwsza noc');
+later(s.morning);
+tick();
+assert.equal(g.phase, 'night');
+assert.equal(g.lastVote, null);
+const mafia = g.players.filter((p) => p.role === 'mafia');
+const target = g.players.find((p) => p.alive && p.role === 'citizen' && !special().includes(p.id));
+E.mafiaVote(g, mafia[0], target.id);
+tick();
+assert.equal(g.timer.early, false, 'one mafioso still undecided');
+E.mafiaVote(g, mafia[1], target.id);
+tick();
+assert.equal(g.timer.early, false, 'bodyguard has not chosen yet');
+E.bodyguardProtect(g, g.players.find((p) => p.id === g.bodyguardId), g.bodyguardId);
+tick();
+assert.equal(g.timer.early, true);
+later(GRACE_MS / 1000);
+tick();
+assert.equal(g.day, 2);
+assert.equal(g.phase, 'day');
+assert.equal(target.alive, false);
 
-/* Discussion → city vote; everyone votes → countdown shortened */
+/* Day 2: roles taken, no card games → discussion; everyone presses "Gotowy" → city vote right away */
+assert.equal(minigameCandidates(g).length, 0);
 assert.equal(g.timer.label, 'Obrady miasta');
-later(s.discussion);
+const living = g.players.filter((p) => p.alive);
+for (const p of living.slice(0, -1)) setReady(g, p);
+setReady(g, living[0], false); // un-ready
+setReady(g, living[0]);
+assert.equal(tick(), false, 'one player still not ready');
+assert.deepEqual(timerView(g, living.at(-1)).ready, { count: living.length - 1, total: living.length, me: false, canVote: true });
+setReady(g, living.at(-1));
 tick();
 assert.equal(g.phase, 'city_vote');
-const mafia = g.players.filter((p) => p.role === 'mafia');
-const cits = g.players.filter((p) => p.role === 'citizen');
-const victim = cits.find((p) => p.id !== g.sheriffId) ?? cits[0];
-for (const p of g.players) E.castCityVote(g, p, p.id === victim.id ? 'skip' : victim.id);
+const victim = g.players.find((p) => p.alive && p.role === 'citizen' && !special().includes(p.id));
+for (const p of living) E.castCityVote(g, p, p.id === victim.id ? 'skip' : victim.id);
 tick();
 assert.equal(g.timer.early, true);
 assert.equal(g.timer.deadline, now + GRACE_MS);
@@ -67,25 +99,14 @@ assert.equal(g.phase, 'day');
 assert.equal(victim.alive, false);
 assert.equal(g.timer.label, 'Zapada noc');
 
-/* Dusk → night; mafia agrees + guard (none) → short countdown → day 2 */
+/* Dusk → night 2 (nobody acts, time runs out) → day 3 starts with the discussion */
 later(s.voteResult);
 tick();
 assert.equal(g.phase, 'night');
-const target = g.players.find((p) => p.alive && p.role === 'citizen' && p.id !== g.sheriffId);
-E.mafiaVote(g, mafia[0], target.id);
+later(s.night);
 tick();
-assert.equal(g.timer.early, false, 'one mafioso still undecided');
-E.mafiaVote(g, mafia[1], target.id);
-tick();
-assert.equal(g.timer.early, true);
-later(GRACE_MS / 1000);
-tick();
-assert.equal(g.day, 2);
-assert.equal(g.phase, 'day');
-assert.equal(target.alive, false);
-
-/* Nothing left in the rotation (sheriff taken, only War enabled) → straight to discussion */
-assert.equal(minigameCandidates(g).length, 0);
+assert.equal(g.day, 3);
+assert.equal(g.status, 'running');
 assert.equal(g.timer.label, 'Obrady miasta');
 
 /* Host "Dalej" skips the countdown; works with the autopilot off too */
@@ -97,7 +118,7 @@ autopilotTick(g, { now, force: true });
 assert.equal(g.phase, 'city_vote');
 assert.equal(g.timer, null);
 E.endCityVote(g);
-updateAutoSettings(g, { enabled: true, games: ['war', 'market', 'race', 'check', 'shield', 'immunity', 'double_vote', 'steal', 'veto'] });
+updateAutoSettings(g, { enabled: true, games: ['war', 'market', 'race', 'check', 'shield', 'immunity', 'double_vote', 'steal', 'veto'], intro: 0 });
 
 /* Skill game: all alive submit → early end, card awarded, closed */
 const day = g.day;
@@ -115,6 +136,27 @@ later(s.result);
 tick();
 assert.equal(g.minigame, null);
 assert.equal(g.day, day);
+
+/* Intro: animated rules first; everyone "ready" (= "Rozumiem – gram!") ends it early */
+updateAutoSettings(g, { intro: 30 });
+M.startMinigame(g, { kind: 'skill', card: 'shield' });
+tick();
+assert.equal(g.timer.label, 'Zasady mini-gry');
+assert.equal(playerView(g, g.players.find((p) => p.alive)).minigame.intro, true);
+for (const p of g.players.filter((x) => x.alive)) setReady(g, p);
+tick();
+assert.equal(g.minigame.introDone, true);
+assert.equal(g.timer.label, 'Koniec gry', 'the game countdown starts after the intro');
+M.closeMinigame(g);
+updateAutoSettings(g, { intro: 0 }); // the remaining checks run without intros
+
+/* Ready is not offered while one specific person has to move */
+M.startMinigame(g, { kind: 'skill', card: 'double_vote' });
+tick();
+assert.equal(timerView(g, g.players.find((p) => p.alive)).ready, undefined);
+assert.throws(() => setReady(g, g.players.find((p) => p.alive)), /konkretnej osoby/);
+M.closeMinigame(g);
+g.awardedCards = g.awardedCards.filter((c) => c !== 'double_vote');
 
 /* Poker: turns are forced, hands dealt automatically, table closes at the overall deadline */
 M.startMinigame(g, { kind: 'skill', card: 'double_vote' });
