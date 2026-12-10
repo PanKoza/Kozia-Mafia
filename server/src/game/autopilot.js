@@ -5,7 +5,7 @@
 // Każdy krok ma licznik czasu (g.timer), który widzą wszyscy gracze. Gdy wszyscy już zdecydowali
 // (np. oddali głosy), licznik skraca się do kilku sekund. Host może w każdej chwili pominąć licznik
 // albo wyłączyć autopilota i prowadzić grę ręcznie.
-import { AUTO_DEFAULTS, CARDS } from './constants.js';
+import { AUTO_DEFAULTS, CARDS, GAMES, SPECIAL_ROLES } from './constants.js';
 import * as E from './engine.js';
 import * as M from './minigames.js';
 import { handInProgress } from './poker.js';
@@ -30,6 +30,7 @@ const LIMITS = {
 
 export { AUTO_DEFAULTS };
 export const AUTO_GAMES = AUTO_DEFAULTS.games;
+export const AUTO_REWARDS = AUTO_DEFAULTS.rewards;
 
 /** Wspólny czas "wszyscy zdecydowali – za chwilę dalej". */
 export const GRACE_MS = 8000;
@@ -37,7 +38,21 @@ export const GRACE_MS = 8000;
 /** Games saved before the autopilot existed get defaults – but stay manual, so a running party isn't surprised. */
 export function ensureAuto(g) {
   if (!g.settings.auto) g.settings.auto = { ...AUTO_DEFAULTS, enabled: false };
-  for (const [k, v] of Object.entries(AUTO_DEFAULTS)) g.settings.auto[k] ??= Array.isArray(v) ? [...v] : v;
+  const s = g.settings.auto;
+  // Saves from before the game pool: `games` listed rewards (war/market/race + cards) – migrate to the pool.
+  if (Array.isArray(s.games) && !s.rewards) {
+    const legacy = s.games;
+    s.rewards = AUTO_REWARDS.filter((r) => legacy.includes(r) || (r === 'sheriff' && legacy.includes('war')) || (r === 'bodyguard' && legacy.includes('market')));
+    s.games = [...AUTO_GAMES];
+  }
+  for (const [k, v] of Object.entries(AUTO_DEFAULTS)) s[k] ??= Array.isArray(v) ? [...v] : v;
+  s.games = s.games.filter((k) => GAMES[k]);
+  if (!s.games.length) s.games = [...AUTO_GAMES];
+  // Minigame saved before the pool: war/market/race had no `game`; the Medic role no longer exists.
+  if (g.minigame) {
+    g.minigame.game ??= g.minigame.type;
+    if (g.minigame.rewardRole && !SPECIAL_ROLES[g.minigame.rewardRole]) g.minigame = null;
+  }
   g.timer ??= null;
   return g.settings.auto;
 }
@@ -50,7 +65,12 @@ export function updateAutoSettings(g, patch = {}) {
     if (!Number.isFinite(v)) fail('Nieprawidłowa wartość.');
     s[k] = Math.max(min, Math.min(max, v));
   }
-  if (Array.isArray(patch.games)) s.games = AUTO_GAMES.filter((x) => patch.games.includes(x));
+  if (Array.isArray(patch.games)) {
+    const games = AUTO_GAMES.filter((x) => patch.games.includes(x));
+    if (!games.length) fail('Zostaw w puli przynajmniej jedną mini-grę.');
+    s.games = games;
+  }
+  if (Array.isArray(patch.rewards)) s.rewards = AUTO_REWARDS.filter((x) => patch.rewards.includes(x));
   if (patch.enabled !== undefined && !!patch.enabled !== s.enabled) {
     s.enabled = !!patch.enabled;
     // Fresh timers after (re)enabling – nothing should fire instantly because of a stale deadline.
@@ -65,22 +85,22 @@ export function updateAutoSettings(g, patch = {}) {
 /* Choosing the next minigame                                          */
 /* ------------------------------------------------------------------ */
 
-/** What can still be played: unassigned roles first, then unclaimed cards. */
+/**
+ * What can still be played for: unassigned roles first, then unclaimed cards.
+ * The game itself is drawn from the pool when the minigame starts.
+ */
 export function minigameCandidates(g, s = ensureAuto(g)) {
   const roles = roleCandidates(g, s);
   return roles.length ? roles : Object.keys(CARDS)
-    .filter((c) => s.games.includes(c) && !g.awardedCards.includes(c))
-    .map((card) => ({ kind: 'skill', card }));
+    .filter((c) => s.rewards.includes(c) && !g.awardedCards.includes(c))
+    .map((card) => ({ card }));
 }
 
-/** Minigames for special roles nobody holds (and the autopilot may pick). */
+/** Special roles nobody holds (and the autopilot may play for). */
 export function roleCandidates(g, s = ensureAuto(g)) {
-  const on = (k) => s.games.includes(k);
-  const roles = [];
-  if (on('war') && !g.sheriffId) roles.push({ kind: 'war', rewardRole: 'sheriff', rounds: 4 });
-  if (on('market') && !g.bodyguardId) roles.push({ kind: 'market', rewardRole: 'bodyguard' });
-  if (on('race') && !g.medicId && !g.medicUsed) roles.push({ kind: 'race' });
-  return roles;
+  return Object.entries(SPECIAL_ROLES)
+    .filter(([k, r]) => s.rewards.includes(k) && !g[r.field])
+    .map(([rewardRole]) => ({ rewardRole }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -121,19 +141,28 @@ export function nextStep(g, now = Date.now()) {
     const today = (g.minigameHistory || []).filter((h) => h.day === g.day);
     const played = today.length;
 
-    // Opening (day 1): hand out every free special role through its minigame, then straight to the first night.
+    // Opening: day 1 = one role game → first night (no city vote); day 2 = the next role game → city vote.
+    // Roles go in a fixed order (Bodyguard first – the first night already has protection, then Sheriff).
+    // A role game the host aborted today isn't restarted over and over.
+    const roleGameToday = today.some((h) => h.rewardRole);
+    const nextRole = () => roleCandidates(g, s)[0];
+    const roleStep = (sec) => ({
+      key: `day:${g.day}:role`,
+      sec,
+      label: 'Mini-gra o rolę',
+      run: () => {
+        const opt = nextRole();
+        if (!opt) fail('Wszystkie role są już rozdane.');
+        M.startMinigame(g, opt);
+      },
+    });
     if (g.day === 1) {
-      // A role game the host aborted today isn't restarted over and over.
-      const roles = roleCandidates(g, s).filter((o) => !today.some((h) => h.type === o.kind));
-      if (roles.length)
-        return {
-          key: `day:1:role${played}`,
-          sec: played ? s.result : s.morning,
-          label: 'Mini-gra o rolę',
-          run: () => M.startMinigame(g, pickRandom(roleCandidates(g, s).filter((o) => !today.some((h) => h.type === o.kind)))),
-        };
-      return { key: 'day:1:night', sec: s.morning, label: 'Pierwsza noc', run: () => E.startNight(g) };
+      if (!roleGameToday && nextRole()) return roleStep(s.morning);
+      return { key: 'day:1:night', sec: played ? s.result : s.morning, label: 'Pierwsza noc', run: () => E.startNight(g) };
     }
+    if (g.day === 2 && !roleGameToday && nextRole()) return roleStep(s.morning);
+    if (g.day === 2 && roleGameToday)
+      return { key: 'day:2:talk', sec: s.discussion, label: 'Obrady miasta', run: () => E.startCityVote(g) };
 
     // Next days: night is over → morning minigame(s) → discussion → city vote → night.
     if (played < s.perDay && minigameCandidates(g, s).length)

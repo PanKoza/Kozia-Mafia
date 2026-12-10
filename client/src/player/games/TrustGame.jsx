@@ -2,8 +2,9 @@ import { useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import { Badge, Button, GameHeader, Label, Num, Panel, useAction } from '../../components/ui.jsx';
 import { HAPTIC, vibrate } from '../../lib/haptics.js';
-import { CARD_INFO } from '../../lib/labels.js';
+import { rewardInfo } from '../../lib/labels.js';
 import { useReveal } from '../../lib/motion.js';
+import CardResult from './CardResult.jsx';
 
 const CHOICE = {
   coop: { label: 'Współpraca', icon: 'hand', tone: 'text-gold' },
@@ -13,21 +14,16 @@ const CHOICE = {
 export default function TrustGame({ state, act }) {
   const { players, minigame: mg } = state;
   const nick = (id) => players.find((p) => p.id === id)?.nick ?? '?';
-  const info = CARD_INFO[mg.card];
+  const reward = rewardInfo(mg);
   const scope = useReveal([mg.stage, mg.round]);
   const last = mg.history.at(-1);
 
   if (mg.stage === 'finished')
     return (
       <div ref={scope} className="space-y-4">
-        <GameHeader tone={mg.iWon ? 'red' : 'paper'} icon={mg.iWon ? info.icon : 'hand'} kicker={info.game} title={mg.iWon ? 'Wygrywasz!' : 'Koniec gry'}>
-          {mg.iWon ? (
-            <p className="font-mono text-sm">Zdobywasz <b>{info.full}</b>. Znajdziesz ją w zakładce Akta. Nikt nie wie, że ją masz.</p>
-          ) : (
-            <p className="font-mono text-sm text-ink/70">Twój wynik: {mg.myScore} pkt · miejsce {mg.myPlace}. Karta trafiła do kogoś innego…</p>
-          )}
-          <p className="font-mono text-[11px] mt-3 opacity-55">Czekamy, aż host zamknie mini-grę.</p>
-        </GameHeader>
+        <CardResult mg={mg}>
+          Twój wynik: {mg.myScore} pkt · miejsce {mg.myPlace}.
+        </CardResult>
         <History mg={mg} nick={nick} />
       </div>
     );
@@ -37,7 +33,7 @@ export default function TrustGame({ state, act }) {
       <GameHeader icon="hand" kicker={`Mini-gra · runda ${mg.round}/${mg.totalRounds}`} title="Kozi Pakt">
         <div className="flex gap-2 flex-wrap">
           <Badge tone="red">
-            <Icon name={info.icon} size={11} /> Nagroda: {info.full}
+            <Icon name={reward?.icon} size={11} /> Nagroda: {reward?.name}
           </Badge>
           {mg.stake > 1 && <Badge tone="gold">Ostatnia runda · stawka x2</Badge>}
         </div>

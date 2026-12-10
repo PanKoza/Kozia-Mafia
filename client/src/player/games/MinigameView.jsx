@@ -3,6 +3,7 @@ import Icon from '../../components/Icon.jsx';
 import { Button, GameHeader, Panel, PlayerPicker, useAction } from '../../components/ui.jsx';
 import { HAPTIC, vibrate } from '../../lib/haptics.js';
 import { SPECIAL } from '../../lib/labels.js';
+import CardResult from './CardResult.jsx';
 import MarketGame from './MarketGame.jsx';
 import RaceGame, { RaceSummary } from './RaceGame.jsx';
 import SkillGame from './SkillGame.jsx';
@@ -11,10 +12,18 @@ import WarGame from './WarGame.jsx';
 
 export default function MinigameView({ state, act }) {
   const mg = state.minigame;
-  if (mg.stage === 'nomination' || (mg.stage === 'finished' && mg.type !== 'skill' && mg.type !== 'trust'))
+  // Role reward → public nomination. Card reward → skill/trust show their own end screen, the rest a common one.
+  if (mg.rewardRole && (mg.stage === 'nomination' || mg.stage === 'finished'))
     return (
       <div className="space-y-4">
         <Nomination state={state} act={act} />
+        {mg.type === 'race' && <RaceSummary state={state} />}
+      </div>
+    );
+  if (mg.card && mg.stage === 'finished' && mg.type !== 'skill' && mg.type !== 'trust')
+    return (
+      <div className="space-y-4">
+        <CardResult mg={mg} />
         {mg.type === 'race' && <RaceSummary state={state} />}
       </div>
     );
@@ -44,10 +53,19 @@ function Nomination({ state, act }) {
 
   if (mg.stage === 'finished')
     return (
-      <GameHeader icon={role.icon} kicker="Mini-gra zakończona" title={nominee ? nominee.nick : 'Brak zwycięzcy'}>
-        {nominee && (
-          <p className="font-mono text-sm text-ink/75">
-            zostaje: <b>{role.name}</b> · nominacja: {winner?.nick}
+      <GameHeader
+        tone={nominee?.id === me.id ? 'red' : 'paper'}
+        icon={role.icon}
+        kicker="Mini-gra zakończona"
+        title={!mg.reveal ? 'Brak zwycięzcy' : nominee ? (nominee.id === me.id ? 'To Ty!' : nominee.nick) : 'Ściśle tajne'}
+      >
+        {mg.reveal && (
+          <p className="font-mono text-sm opacity-75">
+            {nominee
+              ? nominee.id === me.id
+                ? <>Zostajesz: <b>{role.name}</b>. Nikt poza Tobą{iWon ? '' : ` i ${winner?.nick ?? 'zwycięzcą'}`} o tym nie wie.</>
+                : <>zostaje: <b>{role.name}</b> – wiecie o tym tylko Wy dwoje.</>
+              : <>Rola <b>{role.name}</b> trafiła w czyjeś ręce. Kto to? Tajemnica.</>}
           </p>
         )}
         <p className="font-mono text-[11px] text-ink/45 mt-3">Czekamy, aż host zamknie mini-grę.</p>

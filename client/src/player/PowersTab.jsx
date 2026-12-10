@@ -15,8 +15,6 @@ export default function PowersTab({ state, act }) {
   const [result, setResult] = useState(null);
   const [confirmCard, setConfirmCard] = useState(null);
   const [stealResult, setStealResult] = useState(null);
-  const [reviveOpen, setReviveOpen] = useState(false);
-  const [reviveSel, setReviveSel] = useState(null);
 
   const [run, busy] = useAction(async (type, payload) => {
     const res = await act(type, payload);
@@ -42,7 +40,6 @@ export default function PowersTab({ state, act }) {
   };
 
   const others = state.players.filter((p) => p.alive && p.id !== me.id);
-  const dead = state.players.filter((p) => !p.alive);
 
   return (
     <div ref={scope} className="space-y-6">
@@ -58,7 +55,7 @@ export default function PowersTab({ state, act }) {
         </p>
       </div>
 
-      {(me.isSheriff || me.isBodyguard || me.isMedic) && (
+      {(me.isSheriff || me.isBodyguard) && (
         <section className="space-y-3">
           <Rule>Rola specjalna</Rule>
           {me.isSheriff && (
@@ -74,28 +71,6 @@ export default function PowersTab({ state, act }) {
               </div>
               <Button variant="gold" className="w-full mt-4" disabled={me.sheriffUsedToday || !me.alive} onClick={() => setPicker({ kind: 'sheriff' })} icon="lens">
                 {me.sheriffUsedToday ? 'Wróć jutro' : 'Przeprowadź śledztwo'}
-              </Button>
-            </Panel>
-          )}
-          {me.isMedic && (
-            <Panel data-reveal className="!border-gold/40">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-full border border-gold text-gold flex items-center justify-center">
-                  <Icon name="medic" size={24} />
-                </div>
-                <div className="flex-1">
-                  <div className="font-display text-2xl leading-none">Medyk</div>
-                  <p className="font-mono text-xs text-cream/60 mt-1.5">{SPECIAL.medic.desc}</p>
-                </div>
-              </div>
-              <Button
-                variant="gold"
-                className="w-full mt-4"
-                disabled={game.medicUsed || !me.alive || game.phase !== 'day' || dead.length === 0}
-                onClick={() => setReviveOpen(true)}
-                icon="medic"
-              >
-                {game.medicUsed ? 'Wskrzeszenie wykorzystane' : dead.length === 0 ? 'Nikt jeszcze nie zginął' : game.phase !== 'day' ? 'Wskrzeszasz w dzień' : 'Wskrześ gracza'}
               </Button>
             </Panel>
           )}
@@ -212,26 +187,6 @@ export default function PowersTab({ state, act }) {
             </div>
           </div>
         )}
-      </Modal>
-
-      <Modal open={reviveOpen} onClose={() => setReviveOpen(false)} tone="dark">
-        <div className="kicker text-gold">Medyk</div>
-        <Title className="mt-1">Kogo wskrzeszasz?</Title>
-        <p className="font-mono text-xs text-cream/55 mt-2 mb-5">Masz tylko jedno wskrzeszenie na całą grę. Wszyscy zobaczą, kto wrócił.</p>
-        <PlayerPicker players={dead} selected={reviveSel} onSelect={setReviveSel} stampText="Wskrześ" />
-        <Button
-          className="w-full mt-5"
-          disabled={!reviveSel}
-          busy={busy}
-          icon="medic"
-          onClick={async () => {
-            await run('medic_revive', { targetId: reviveSel });
-            setReviveOpen(false);
-            setReviveSel(null);
-          }}
-        >
-          Wskrzeszam
-        </Button>
       </Modal>
 
       <Modal open={!!stealResult} onClose={() => setStealResult(null)} tone={stealResult?.stolenType ? 'cream' : 'dark'}>

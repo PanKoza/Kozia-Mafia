@@ -6,48 +6,36 @@ export const ROLES = {
 export const SPECIAL_ROLES = {
   bodyguard: { field: 'bodyguardId', name: 'Ochroniarz' },
   sheriff: { field: 'sheriffId', name: 'Szeryf' },
-  medic: { field: 'medicId', name: 'Medyk' },
 };
 
 /** Individual advantage cards — each can be won only once per game. */
 export const CARDS = {
-  double_vote: {
-    name: 'Karta Podwójnego Głosu',
-    game: 'poker',
-    gameName: 'Kozi Poker',
-    lowerIsBetter: false,
-  },
-  check: {
-    name: 'Karta Sprawdzenia',
-    game: 'memory',
-    gameName: 'Pamięć Capo',
-    lowerIsBetter: false,
-  },
-  immunity: {
-    name: 'Karta Immunitetu',
-    game: 'blackjack',
-    gameName: 'Kozi Blackjack',
-    lowerIsBetter: false,
-  },
-  shield: {
-    name: 'Karta Ochrony przed Mafią',
-    game: 'targets',
-    gameName: 'Strzelnica Don Kozła',
-    lowerIsBetter: false,
-  },
-  steal: {
-    name: 'Karta Kradzieży',
-    game: 'pickpocket',
-    gameName: 'Kieszonkowiec',
-    lowerIsBetter: false,
-  },
-  veto: {
-    name: 'Karta Weto',
-    game: 'trust',
-    gameName: 'Kozi Pakt',
-    lowerIsBetter: false,
-  },
+  double_vote: { name: 'Karta Podwójnego Głosu' },
+  check: { name: 'Karta Sprawdzenia' },
+  immunity: { name: 'Karta Immunitetu' },
+  shield: { name: 'Karta Ochrony przed Mafią' },
+  steal: { name: 'Karta Kradzieży' },
+  veto: { name: 'Karta Weto' },
 };
+
+/**
+ * Pula mini-gier. Każda nagroda (rola albo karta) jest rozgrywana w losowej grze z puli.
+ * type = mg.type na serwerze (gry zręcznościowe/kasyno mają type 'skill' i game = klucz).
+ */
+export const GAMES = {
+  war: { name: 'Wojna', emoji: '⚔️', type: 'war' },
+  market: { name: 'Targ', emoji: '🍎', type: 'market' },
+  race: { name: 'Wyścig', emoji: '🏇', type: 'race' },
+  trust: { name: 'Kozi Pakt', emoji: '🤝', type: 'trust' },
+  poker: { name: 'Kozi Poker', emoji: '♠️', type: 'skill' },
+  blackjack: { name: 'Kozi Blackjack', emoji: '🃏', type: 'skill' },
+  memory: { name: 'Pamięć Capo', emoji: '🧠', type: 'skill' },
+  targets: { name: 'Strzelnica Don Kozła', emoji: '🎯', type: 'skill' },
+  pickpocket: { name: 'Kieszonkowiec', emoji: '👛', type: 'skill' },
+};
+
+/** Everything a minigame can be played for: special roles first, then cards. */
+export const REWARDS = [...Object.keys(SPECIAL_ROLES), ...Object.keys(CARDS)];
 
 /** Sanity limits for skill-game scores (anti-nonsense, not anti-cheat). */
 export const SCORE_LIMITS = {
@@ -85,6 +73,7 @@ export const AUTO_DEFAULTS = {
   casino: 480, // Poker i Blackjack
   nomination: 60, // zwycięzca wybiera, kogo nominuje
   intro: 30, // animowane zasady przed każdą mini-grą (0 = bez przerwy)
-  games: ['war', 'market', 'race', ...Object.keys(CARDS)],
+  rewards: [...REWARDS], // o co autopilot może rozgrywać mini-gry
+  games: Object.keys(GAMES), // pula mini-gier, z której losowana jest gra
 };
 

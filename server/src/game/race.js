@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/* WYŚCIG – mini-gra o rolę Medyka                                     */
+/* WYŚCIG – mini-gra z puli (o rolę albo kartę)                        */
 /* ------------------------------------------------------------------ */
 import { randomInt } from 'crypto';
 import { fail, getPlayer, nick, notify, pushFeed, pushInbox, requireAlive, shuffle } from './util.js';
@@ -8,14 +8,13 @@ export const ANIMALS = ['dog', 'horse', 'turtle', 'hare', 'eagle'];
 export const ANIMAL_NAMES = { dog: 'Pies', horse: 'Koń', turtle: 'Żółw', hare: 'Zając', eagle: 'Orzeł' };
 const A = (a) => ANIMAL_NAMES[a];
 
-/** Start → 12 fields → finish. An animal finishes when its position exceeds the last field. */
-export const RACE_FIELDS = 12;
+/** Start → 7 fields → finish (short track, so the race ends in a few rounds). An animal finishes when its position exceeds the last field. */
+export const RACE_FIELDS = 7;
 export const RACE_DRAW = 3;
 
 export function initRace(base) {
   return {
     ...base,
-    rewardRole: 'medic',
     stage: 'betting', // betting | turns | round_result | nomination | finished
     round: 0,
     bets: {},
@@ -180,7 +179,7 @@ function finishRace(g, mg) {
   pushFeed(g, `🏁 Wyścig zakończony! ${standings.map((a, i) => `${i + 1}. ${A(a)}`).join(', ')}.`, 'minigame');
   if (immunity.length) pushFeed(g, `🛡️ Trafione 1. i 2. miejsce – immunitet: ${immunity.map((id) => nick(g, id)).join(', ')}.`, 'minigame');
   pushFeed(g, `⚠️ Najmniej punktów – kandydat do eliminacji: ${candidates.map((id) => nick(g, id)).join(', ')}.`, 'minigame');
-  // The caller (minigames.js) sees mg.final and declares the winner → nomination.
+  // The caller (minigames.js) sees mg.final and declares the winner → reward.
   mg.stage = 'round_result';
 }
 

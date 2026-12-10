@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Button, Label, Panel, PlayerPicker, Title } from '../components/ui.jsx';
-import { ANIMAL_INFO, ANIMALS, CARD_INFO, cardLabel, FRUIT_INFO, SPECIAL } from '../lib/labels.js';
+import { ANIMAL_INFO, ANIMALS, CARD_INFO, cardLabel, FRUIT_INFO, gameInfo, RACE_FIELDS, SPECIAL } from '../lib/labels.js';
 
 export default function MinigameAdmin({ g, run, busy, ask }) {
   const mg = g.minigame;
   const nick = (id) => g.players.find((p) => p.id === id)?.nick ?? '—';
   const [nominee, setNominee] = useState(null);
 
-  const title =
-    mg.type === 'war' ? 'Wojna' : mg.type === 'market' ? 'Targ' : mg.type === 'race' ? 'Wyścig' : CARD_INFO[mg.card].game;
+  const title = gameInfo(mg).name;
 
   const advanceLabel = (() => {
     if (mg.type === 'skill') return mg.stage === 'playing' ? 'Zakończ i wyłoń zwycięzcę' : null;
@@ -21,7 +20,7 @@ export default function MinigameAdmin({ g, run, busy, ask }) {
     if (mg.type === 'trust') {
       if (mg.stage === 'negotiation') return `Otwórz tajne decyzje (runda ${mg.round})`;
       if (mg.stage === 'deciding') return `Zamknij decyzje i pokaż wyniki (${Object.keys(mg.choices).length}/${mg.pairs.length * 2})`;
-      if (mg.stage === 'results') return mg.round >= mg.totalRounds ? 'Zakończ i przyznaj kartę' : `Wylosuj pary – runda ${mg.round + 1}`;
+      if (mg.stage === 'results') return mg.round >= mg.totalRounds ? 'Zakończ i wyłoń zwycięzcę' : `Wylosuj pary – runda ${mg.round + 1}`;
     }
     if (mg.type === 'race') {
       if (mg.stage === 'betting') return `Zamknij zakłady i start (${Object.keys(mg.bets).length}/${mg.participants.length} obstawiło)`;
@@ -42,7 +41,7 @@ export default function MinigameAdmin({ g, run, busy, ask }) {
         <div>
           <Label className="!text-ink/60">Mini-gra · etap: {mg.stage}</Label>
           <Title className="mt-1">{title}</Title>
-          {mg.rewardRole && <div className="text-sm">Nagroda: nominacja na {SPECIAL[mg.rewardRole].name}a</div>}
+          {mg.rewardRole && <div className="text-sm">Nagroda: nominacja na rolę {SPECIAL[mg.rewardRole]?.name}</div>}
           {mg.card && <div className="text-sm">Nagroda: {CARD_INFO[mg.card].full}</div>}
         </div>
       </div>
@@ -146,7 +145,6 @@ export default function MinigameAdmin({ g, run, busy, ask }) {
                 </div>
               ))}
           </div>
-          {mg.stage === 'finished' && <div className="mt-2 font-semibold">Kartę otrzymał(a): {mg.winnerId ? nick(mg.winnerId) : 'nikt'}</div>}
         </div>
       )}
 
@@ -168,9 +166,14 @@ export default function MinigameAdmin({ g, run, busy, ask }) {
           </details>
         </div>
       )}
+      {mg.stage === 'finished' && mg.card && (
+        <p className="mt-4 font-semibold">
+          {CARD_INFO[mg.card].full} – otrzymał(a): {mg.winnerId ? nick(mg.winnerId) : 'nikt'}
+        </p>
+      )}
       {mg.stage === 'finished' && mg.nomineeId && (
         <p className="mt-4 font-semibold">
-          {nick(mg.nomineeId)} zostaje: {SPECIAL[mg.rewardRole].name}
+          {nick(mg.nomineeId)} zostaje: {SPECIAL[mg.rewardRole]?.name}
         </p>
       )}
 
@@ -199,7 +202,7 @@ function RaceAdmin({ mg, nick, run, busy }) {
   return (
     <div className="mt-4 text-sm space-y-3">
       <div className="font-semibold">
-        Runda {mg.round || '—'} · pozycje: {ANIMALS.map((a) => `${AE(a)}${mg.positions[a]}`).join('  ')} (meta za polem 12)
+        Runda {mg.round || '—'} · pozycje: {ANIMALS.map((a) => `${AE(a)}${mg.positions[a]}`).join('  ')} (meta za polem {RACE_FIELDS})
       </div>
 
       {turn && (
@@ -282,7 +285,6 @@ function TrustAdmin({ mg, nick }) {
             </span>
           ))}
       </div>
-      {mg.stage === 'finished' && <div className="font-semibold">Kartę otrzymał(a): {mg.winnerId ? nick(mg.winnerId) : 'nikt'}</div>}
       <p className="text-[11px] opacity-60">Gracze widzą tylko wynik własnej pary i liczbę zdrad w rundzie. Sumy punktów są tajne.</p>
     </div>
   );

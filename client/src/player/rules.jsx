@@ -61,9 +61,10 @@ export const RULE_SLIDES = [
     title: 'Mini-gry',
     body: (
       <>
-        <p><b>Wojna</b>, <b>Targ</b> i <b>Wyścig</b> – zwycięzca nominuje kogoś na <b>rolę specjalną</b>.</p>
+        <p>Każda mini-gra toczy się o stawkę: <b>rolę specjalną</b> (zwycięzca w tajemnicy nominuje kogoś – albo siebie) albo <b>kartę</b> (zwycięzca dostaje ją w sekrecie). Nikt nie wie, kto dostał nagrodę!</p>
+        <p className="mt-3">Gra jest za każdym razem <b>losowana z puli</b>: Wojna, Targ, Wyścig, Kozi Pakt, Poker, Blackjack i gry zręcznościowe.</p>
         <p className="mt-3">Przed każdą mini-grą zobaczysz jej zasady krok po kroku.</p>
-        <p className="mt-3">Gry o <b>karty</b> dają ułatwienia. Każda karta istnieje tylko raz w grze!</p>
+        <p className="mt-3">Każda karta istnieje tylko raz w grze!</p>
       </>
     ),
   },
@@ -80,7 +81,7 @@ export const RULE_SLIDES = [
             </span>
           </p>
         ))}
-        <p className="text-sm opacity-70">Rolę specjalną może dostać także mafioza!</p>
+        <p className="text-sm opacity-70">Kto ma rolę specjalną, jest tajemnicą. Może ją mieć także mafioza!</p>
       </>
     ),
   },

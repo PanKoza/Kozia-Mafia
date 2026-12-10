@@ -24,7 +24,7 @@ assert.equal(mv.players.filter((p) => p.role === 'mafia').length, 2);
 assert.ok(!JSON.stringify(cv).includes('token'));
 
 // Skill game (client-scored) → card
-M.startMinigame(g, { kind: 'skill', card: 'shield' });
+M.startMinigame(g, { game: 'targets', card: 'shield' });
 M.skillSubmit(g, cits[1], 12);
 M.skillSubmit(g, cits[2], 9);
 assert.throws(() => M.skillSubmit(g, cits[1], 100), /jedną próbę/);
@@ -33,7 +33,7 @@ assert.equal(g.minigame.winnerId, cits[1].id);
 M.closeMinigame(g);
 
 // Kieszonkowiec → steal card; stealing moves the shield card from cits[1]
-M.startMinigame(g, { kind: 'skill', card: 'steal' });
+M.startMinigame(g, { game: 'pickpocket', card: 'steal' });
 M.skillSubmit(g, cits[2], 9999); // clamped to 500
 M.skillSubmit(g, cits[0], 320);
 M.advanceMinigame(g);
@@ -53,7 +53,7 @@ cits[2].cards = cits[2].cards.filter((c) => c.type !== 'shield');
 assert.equal(BJ.handValue([{ r: 1 }, { r: 13 }]), 21);
 assert.equal(BJ.handValue([{ r: 1 }, { r: 1 }, { r: 9 }]), 21);
 assert.equal(BJ.handValue([{ r: 10 }, { r: 6 }, { r: 1 }, { r: 9 }]), 26);
-M.startMinigame(g, { kind: 'skill', card: 'immunity' });
+M.startMinigame(g, { game: 'blackjack', card: 'immunity' });
 const bjSeat = g.minigame.bj[cits[0].id];
 assert.equal(bjSeat.chips, 100);
 assert.throws(() => M.blackjackAction(g, cits[0], { move: 'deal', bet: 500 }), /tylu żetonów/);
@@ -76,10 +76,10 @@ M.advanceMinigame(g);
 assert.equal(g.minigame.winnerId, cits[0].id);
 assert.ok(cits[0].cards.some((c) => c.type === 'immunity'));
 M.closeMinigame(g);
-assert.throws(() => M.startMinigame(g, { kind: 'skill', card: 'immunity' }), /już zdobyta/);
+assert.throws(() => M.startMinigame(g, { card: 'immunity' }), /już zdobyta/);
 
 // Poker → double vote card
-M.startMinigame(g, { kind: 'skill', card: 'double_vote' });
+M.startMinigame(g, { game: 'poker', card: 'double_vote' });
 const pk = g.minigame.poker;
 assert.equal(pk.handNo, 1);
 const actor = g.players.find((x) => x.id === pk.hand.toAct);
@@ -97,7 +97,7 @@ assert.ok(g.players.find((x) => x.id === g.minigame.winnerId).cards.some((c) => 
 M.closeMinigame(g);
 
 // War
-M.startMinigame(g, { kind: 'war', rewardRole: 'sheriff', rounds: 3 });
+M.startMinigame(g, { game: 'war', rewardRole: 'sheriff', rounds: 3 });
 for (let r = 0; r < 3; r++) {
   M.advanceMinigame(g); // start round
   const mg = g.minigame;
@@ -119,7 +119,7 @@ assert.equal(g.sheriffId, cits[2].id);
 M.closeMinigame(g);
 
 // Market
-M.startMinigame(g, { kind: 'market', rewardRole: 'bodyguard' });
+M.startMinigame(g, { game: 'market', rewardRole: 'bodyguard' });
 const mk = g.minigame;
 for (const [id, fs] of Object.entries(mk.holdings)) assert.notEqual(fs[0], fs[1]);
 const counts = {};
@@ -146,11 +146,11 @@ M.hostNominate(g, cits[3].id);
 assert.equal(g.bodyguardId, cits[3].id);
 M.closeMinigame(g);
 
-// Race → medic
+// Race → card (any game can be played for any reward)
 assert.equal(R.uniqueHighest({ dog: 2, horse: 2, turtle: 1 }), 'turtle');
 assert.equal(R.uniqueHighest({ dog: 2, horse: 2 }), null);
 assert.equal(R.uniqueHighest({ dog: 3, horse: 3, eagle: 3, hare: 3, turtle: 1 }), 'turtle');
-M.startMinigame(g, { kind: 'race' });
+M.startMinigame(g, { game: 'race', card: 'check' });
 const rc = g.minigame;
 assert.throws(() => M.raceAction(g, g.players[0], { move: 'bet', animals: ['dog', 'dog'] }), /dwa różne/);
 M.raceAction(g, g.players[0], { move: 'bet', animals: ['turtle', 'hare'] });
@@ -162,7 +162,7 @@ const notMe = g.players.find((p) => p.alive && p.id !== rc.turn.playerId);
 assert.throws(() => M.raceAction(g, notMe, { move: 'draw' }), /nie Twoja tura/);
 let passer = null;
 let guard = 0;
-while (rc.stage !== 'nomination' && guard++ < 500) {
+while (!rc.final && guard++ < 500) {
   if (rc.stage === 'round_result') {
     M.advanceMinigame(g);
     continue;
@@ -183,17 +183,46 @@ while (rc.stage !== 'nomination' && guard++ < 500) {
     M.raceAction(g, tp, { move: 'place', fields: rc.turn.drawn.map((a) => (a === 'turtle' ? 3 : 1)) });
   }
 }
-assert.equal(rc.stage, 'nomination');
+assert.equal(rc.stage, 'finished');
+assert.ok(g.players.find((p) => p.id === rc.winnerId).cards.some((c) => c.type === 'check'));
+assert.equal(playerView(g, g.players.find((p) => p.id !== rc.winnerId)).minigame.winnerId, null, 'card winner stays secret');
 assert.ok(Object.values(rc.positions).some((v) => v > R.RACE_FIELDS));
 assert.equal(rc.final.standings.length, 5);
 assert.ok(rc.final.candidates.length >= 1);
-M.hostNominate(g, cits[4].id);
-assert.equal(g.medicId, cits[4].id);
 M.closeMinigame(g);
 for (const p of g.players) p.effects.immunity = false;
 
+// Skill game for a role → public winner nominates
+M.startMinigame(g, { game: 'memory', rewardRole: 'sheriff' });
+M.skillSubmit(g, cits[3], 20);
+M.skillSubmit(g, cits[2], 5);
+M.advanceMinigame(g);
+assert.equal(g.minigame.stage, 'nomination');
+assert.equal(playerView(g, cits[0]).minigame.winnerId, cits[3].id);
+M.nominate(g, cits[3], cits[2].id);
+assert.equal(g.sheriffId, cits[2].id);
+// Who got the role is secret: only the nominee and the chooser know; the feed names nobody
+const outsider = g.players.find((p) => p.alive && p.id !== cits[3].id && p.id !== cits[2].id);
+assert.equal(playerView(g, outsider).game.sheriffId, null);
+assert.equal(playerView(g, outsider).minigame.nomineeId, null);
+assert.deepEqual(playerView(g, outsider).minigame.reveal, { mine: false, chooser: false });
+assert.deepEqual(playerView(g, cits[2]).minigame.reveal, { mine: true, chooser: false });
+assert.equal(playerView(g, cits[2]).game.sheriffId, cits[2].id);
+assert.equal(playerView(g, cits[3]).minigame.nomineeId, cits[2].id);
+assert.ok(!g.feed.at(-1).text.includes(cits[2].nick));
+M.closeMinigame(g);
+
+// Random game from the pool; no repeat of the last one; rewards are validated
+g.settings.auto.games = ['war', 'memory'];
+M.startMinigame(g, { rewardRole: 'bodyguard' });
+assert.equal(g.minigame.game, 'war', 'last game was memory → war drawn');
+M.closeMinigame(g);
+assert.throws(() => M.startMinigame(g, { rewardRole: 'medic' }), /Nieznana rola/);
+assert.throws(() => M.startMinigame(g, {}), /Wybierz nagrodę/);
+g.settings.auto.games = ['war', 'market', 'race', 'trust', 'poker', 'blackjack', 'memory', 'targets', 'pickpocket'];
+
 // Kozi Pakt → veto card
-M.startMinigame(g, { kind: 'skill', card: 'veto', rounds: 2 });
+M.startMinigame(g, { game: 'trust', card: 'veto', rounds: 2 });
 const tr = g.minigame;
 assert.equal(tr.type, 'trust');
 assert.equal(tr.round, 1);
@@ -267,11 +296,6 @@ E.startNight(g);
 E.mafiaVote(g, mafia[1], cits[0].id);
 E.endNight(g);
 assert.equal(cits[0].alive, false);
-// Medic revives once per game
-assert.throws(() => E.medicRevive(g, cits[1], cits[0].id), /Medykiem/);
-E.medicRevive(g, cits[4], cits[0].id);
-assert.equal(cits[0].alive, true);
-assert.throws(() => E.medicRevive(g, cits[4], mafia[0].id), /wykorzystane/);
 E.startCityVote(g);
 for (const p of g.players.filter((x) => x.alive)) E.castCityVote(g, p, p.id === mafia[1].id ? 'skip' : mafia[1].id);
 E.endCityVote(g);

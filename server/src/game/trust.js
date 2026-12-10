@@ -1,10 +1,10 @@
 /* ------------------------------------------------------------------ */
-/* KOZI PAKT – gra o zaufaniu i zdradzie (nagroda: Karta Weto)          */
+/* KOZI PAKT – gra o zaufaniu i zdradzie (mini-gra z puli)             */
 /* ------------------------------------------------------------------ */
 // Co rundę losowe pary. Pary są znane od razu, więc jest czas na rozmowy, obietnice i sojusze.
 // Potem każdy w tajemnicy wybiera: Współpraca albo Zdrada.
 // Wynik swojej pary zna tylko ta para – publicznie podawana jest jedynie liczba zdrad w rundzie,
-// więc można kłamać o tym, co się wydarzyło. Sumy punktów są tajne, zwycięzca dostaje kartę w sekrecie.
+// więc można kłamać o tym, co się wydarzyło. Sumy punktów są tajne; kartę zwycięzca dostaje w sekrecie.
 import { fail, getPlayer, nick, notify, pickRandom, pushFeed, pushInbox, requireAlive, shuffle, topOf } from './util.js';
 
 /** Points for [me, partner] by [myChoice][partnerChoice]. */
@@ -148,7 +148,7 @@ function resolveRound(g, mg) {
   pushFeed(g, `🤝 Kozi Pakt – runda ${mg.round}: ${betrayTxt}, ${trustTxt}. Kto kłamie?`, 'minigame');
 }
 
-/** Host "next step". Returns the winner id once the game ends (caller hands out the card). */
+/** Host "next step". Returns the winner id once the game ends (caller hands out the reward). */
 export function trustAdvance(g, mg) {
   if (mg.stage === 'negotiation') {
     mg.stage = 'deciding';

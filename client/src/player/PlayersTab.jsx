@@ -22,7 +22,6 @@ export default function PlayersTab({ state }) {
         <div className="flex gap-1.5 mt-1 flex-wrap">
           {game.sheriffId === p.id && <Badge tone="gold"><Icon name="badge" size={11} /> Szeryf</Badge>}
           {game.bodyguardId === p.id && <Badge tone="gold"><Icon name="hand" size={11} /> Ochroniarz</Badge>}
-          {game.medicId === p.id && <Badge tone="gold"><Icon name="medic" size={11} /> Medyk{game.medicUsed ? ' (wykorzystany)' : ''}</Badge>}
           {p.role === 'citizen' && <Badge tone="dark">Obywatel</Badge>}
         </div>
       </div>

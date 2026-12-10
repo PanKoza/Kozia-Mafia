@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Icon from './Icon.jsx';
-import { CARD_INFO } from '../lib/labels.js';
+import { CARD_INFO, GAME_INFO, SPECIAL } from '../lib/labels.js';
 
 /** Durations of the autopilot. unit 'min' = shown in minutes, stored in seconds. */
 const FIELDS = [
@@ -19,11 +19,10 @@ const FIELDS = [
   ['intro', 'Zasady przed mini-grą (animacja)', 's'],
 ];
 
-export const AUTO_GAME_LABELS = {
-  war: 'Wojna (Szeryf)',
-  market: 'Targ (Ochroniarz)',
-  race: 'Wyścig (Medyk)',
-  ...Object.fromEntries(Object.entries(CARD_INFO).map(([k, c]) => [k, `${c.game} (${c.name})`])),
+/** Stawki, o które autopilot rozgrywa mini-gry (role, potem karty). */
+export const AUTO_REWARD_LABELS = {
+  ...Object.fromEntries(Object.entries(SPECIAL).map(([k, r]) => [k, `Rola: ${r.name}`])),
+  ...Object.fromEntries(Object.entries(CARD_INFO).map(([k, c]) => [k, c.full])),
 };
 
 function DurationInput({ value, unit, onCommit, cls }) {
@@ -62,6 +61,8 @@ export default function AutoSettings({ auto, onChange, tone = 'dark', open = fal
   const muted = dark ? 'text-cream/50' : 'text-ink/60';
   const save = (patch) => onChange(patch).catch(() => {});
   const games = auto.games ?? [];
+  const rewards = auto.rewards ?? [];
+  const toggle = (list, k, on) => (on ? [...list, k] : list.filter((x) => x !== k));
 
   return (
     <div className="space-y-3">
@@ -78,7 +79,7 @@ export default function AutoSettings({ auto, onChange, tone = 'dark', open = fal
       <details open={open} className={`rounded-[3px] border ${dark ? 'border-cream/10' : 'border-ink/20'} px-3 py-2`}>
         <summary className={`text-sm cursor-pointer ${muted}`}>Czasy i mini-gry</summary>
         <div className="flex items-center justify-between gap-3 py-2">
-          <span className="text-sm">Mini-gier dziennie (od dnia 2)</span>
+          <span className="text-sm">Mini-gier dziennie (od dnia 3)</span>
           <span className="inline-flex items-center gap-2">
             <button type="button" className={`w-7 h-7 rounded-[3px] ${inputCls}`} onClick={() => save({ perDay: Math.max(0, auto.perDay - 1) })}>
               <Icon name="minus" size={14} className="mx-auto" />
@@ -97,18 +98,29 @@ export default function AutoSettings({ auto, onChange, tone = 'dark', open = fal
             </div>
           ))}
         </div>
-        <div className={`mt-4 mb-1 text-xs uppercase tracking-widest ${muted}`}>Mini-gry w losowaniu</div>
-        <p className={`text-[11px] ${muted} mb-2`}>Dzień 1: gry o wszystkie wolne role, potem pierwsza noc. Od dnia 2: najpierw role, które się zwolniły, potem niezdobyte karty.</p>
+        <div className={`mt-4 mb-1 text-xs uppercase tracking-widest ${muted}`}>O co się gra</div>
+        <p className={`text-[11px] ${muted} mb-2`}>Dzień 1: gra o Ochroniarza → noc mafii. Dzień 2: gra o Szeryfa → obrady miasta. Od dnia 3: najpierw role, które się zwolniły, potem niezdobyte karty.</p>
         <div className="grid grid-cols-1 gap-1">
-          {Object.entries(AUTO_GAME_LABELS).map(([k, label]) => (
+          {Object.entries(AUTO_REWARD_LABELS).map(([k, label]) => (
+            <label key={k} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="w-4 h-4 accent-blood" checked={rewards.includes(k)} onChange={(e) => save({ rewards: toggle(rewards, k, e.target.checked) })} />
+              {label}
+            </label>
+          ))}
+        </div>
+        <div className={`mt-4 mb-1 text-xs uppercase tracking-widest ${muted}`}>Pula mini-gier</div>
+        <p className={`text-[11px] ${muted} mb-2`}>Do każdej roli i karty gra jest losowana z puli (bez powtórki ostatniej, jeśli się da).</p>
+        <div className="grid grid-cols-1 gap-1">
+          {Object.entries(GAME_INFO).map(([k, info]) => (
             <label key={k} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 className="w-4 h-4 accent-blood"
                 checked={games.includes(k)}
-                onChange={(e) => save({ games: e.target.checked ? [...games, k] : games.filter((x) => x !== k) })}
+                disabled={games.length === 1 && games.includes(k)}
+                onChange={(e) => save({ games: toggle(games, k, e.target.checked) })}
               />
-              {label}
+              <Icon name={info.icon} size={14} className="opacity-70" /> {info.name}
             </label>
           ))}
         </div>

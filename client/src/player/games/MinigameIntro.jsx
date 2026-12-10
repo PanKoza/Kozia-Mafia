@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Countdown from '../../components/Countdown.jsx';
 import Icon from '../../components/Icon.jsx';
 import { HAPTIC, vibrate } from '../../lib/haptics.js';
-import { CARD_INFO, SPECIAL } from '../../lib/labels.js';
+import { rewardInfo } from '../../lib/labels.js';
 import { gsap, reducedMotion, useGSAP } from '../../lib/motion.js';
 
 /* ------------------------------------------------------------------ */
@@ -18,7 +18,7 @@ export const MINIGAME_RULES = {
       ['users', 'Co rundę losowe pary. Każdy ma talię 2–A i każdej karty używa tylko raz.'],
       ['spade', 'Oboje w tajemnicy wykładacie kartę – wyższa wygrywa punkt.'],
       ['bolt', 'Remis = WOJNA! Wykładacie kolejne karty, a stawka rośnie o 1.'],
-      ['trophy', 'Najwięcej punktów po wszystkich rundach – nominujesz kogoś (albo siebie) na rolę.'],
+      ['trophy', 'Najwięcej punktów po wszystkich rundach – wygrywasz stawkę mini-gry.'],
     ],
   },
   market: {
@@ -30,7 +30,7 @@ export const MINIGAME_RULES = {
       ['chat', 'Każda runda: najpierw negocjacje, potem w tajemnicy ustalasz ceny od $1 do $5.'],
       ['coin', 'Cały popyt na owoc zgarnia najniższa cena (remis = podział). Zmowa się opłaca… dopóki ktoś nie podetnie ceny.'],
       ['swap', 'Żetony: Zmiana owocu (ogłaszana wszystkim) i Sekret (ukrywa wyniki owocu). Po jednym, max 1 na rundę.'],
-      ['trophy', '4 rundy. Najwięcej pieniędzy = nominacja na rolę.'],
+      ['trophy', '4 rundy. Najwięcej pieniędzy = wygrywasz stawkę mini-gry.'],
     ],
   },
   race: {
@@ -41,7 +41,7 @@ export const MINIGAME_RULES = {
       ['eye', 'Obstaw w tajemnicy 2 z 5 zwierząt: Pies, Koń, Żółw, Zając, Orzeł.'],
       ['dice', 'W swojej turze bierzesz 3 losowe żetony i kładziesz je na polach 1, 2 i 3. Możesz spasować – raz na rundę, wtedy w następnej ruszasz ostatni.'],
       ['bolt', 'Na każdym polu rusza zwierzę z największą UNIKALNĄ liczbą żetonów – o tyle pól, ile wynosi numer pola.'],
-      ['trophy', 'Za metę: 1. miejsce +3, 2. +2, 3. +1, oba na podium +1. Najlepszy nominuje Medyka, najsłabszy zostaje kandydatem do eliminacji.'],
+      ['trophy', 'Za metę: 1. miejsce +3, 2. +2, 3. +1, oba na podium +1. Najlepszy wygrywa stawkę, najsłabszy zostaje kandydatem do eliminacji.'],
       ['shield', 'Oba Twoje zwierzęta na 1. i 2. miejscu = immunitet w najbliższych obradach!'],
     ],
   },
@@ -113,10 +113,9 @@ export const MINIGAME_RULES = {
 };
 
 /** Rules key of the current minigame (skill games are keyed by their game). */
-export const rulesKey = (mg) => (mg.type === 'skill' ? mg.game : mg.type);
+export const rulesKey = (mg) => mg.game ?? mg.type;
 
-const rewardOf = (mg) =>
-  mg.rewardRole ? { icon: SPECIAL[mg.rewardRole].icon, text: `Nominacja: ${SPECIAL[mg.rewardRole].name}` } : mg.card ? { icon: CARD_INFO[mg.card].icon, text: CARD_INFO[mg.card].full } : null;
+const rewardOf = rewardInfo;
 
 const STEP_MS = 6500;
 

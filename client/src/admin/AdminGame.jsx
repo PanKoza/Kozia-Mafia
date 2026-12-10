@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { GoatMark } from '../components/Logo.jsx';
 import { Badge, Button, Label, Modal, Panel, Spinner, Title, useAction, useToast } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
-import { CARD_INFO, PHASE_LABEL, SPECIAL } from '../lib/labels.js';
+import { CARD_INFO, GAME_INFO, PHASE_LABEL, SPECIAL } from '../lib/labels.js';
 import { adminAuth, session } from '../lib/storage.js';
 import AutoSettings from '../components/AutoSettings.jsx';
 import Countdown from '../components/Countdown.jsx';
@@ -343,24 +343,23 @@ function DayAdmin({ g, run, busy, ask }) {
       </Panel>
 
       <Panel>
-        <Label className="mb-3">Mini-gry o role specjalne</Label>
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="gold" onClick={() => setMgModal({ kind: 'war', rewardRole: 'sheriff', rounds: 5 })}>
-            <Icon name="swords" size={16} /> Wojna
-          </Button>
-          <Button variant="gold" onClick={() => setMgModal({ kind: 'market', rewardRole: 'bodyguard' })}>
-            <Icon name="basket" size={16} /> Targ
-          </Button>
-          <Button
-            variant="gold"
-            className="col-span-2"
-            disabled={g.medicUsed}
-            onClick={() => ask(g.medicId ? 'Rozpocząć Wyścig o Medyka? Rola jest zajęta – nominacja przekaże ją nowej osobie.' : 'Rozpocząć Wyścig o rolę Medyka?', () => run('minigame_start', { kind: 'race' }))}
-          >
-            <Icon name="flag" size={16} /> Wyścig (Medyk){g.medicUsed ? ' – wskrzeszenie zużyte' : ''}
-          </Button>
+        <Label className="mb-1">Mini-gry</Label>
+        <p className="text-[11px] text-cream/50 mb-3">Wybierz stawkę – gra zostanie wylosowana z puli (albo wybierz ją sam).</p>
+        <Label className="mb-2">Role specjalne</Label>
+        <div className="grid grid-cols-2 gap-2">
+          {Object.entries(SPECIAL).map(([k, r]) => (
+            <button
+              key={k}
+              onClick={() => setMgModal({ rewardRole: k, game: 'random' })}
+              className="rounded-[3px] bg-gold text-ink border-2 border-ink p-3 text-left active:translate-y-px"
+            >
+              <Icon name={r.icon} size={24} />
+              <div className="font-semibold text-sm">{r.name}</div>
+              <div className="text-[11px] opacity-60">{g[`${k}Id`] ? 'zajęta – nominacja przekaże' : 'wolna'}</div>
+            </button>
+          ))}
         </div>
-        <Label className="mb-3 mt-5">Gry zręcznościowe o karty</Label>
+        <Label className="mb-2 mt-5">Karty ułatwień</Label>
         <div className="grid grid-cols-2 gap-2">
           {Object.entries(CARD_INFO).map(([k, c]) => {
             const taken = g.awardedCards.includes(k);
@@ -368,12 +367,12 @@ function DayAdmin({ g, run, busy, ask }) {
               <button
                 key={k}
                 disabled={taken}
-                onClick={() => ask(`Rozpocząć „${c.game}” o kartę: ${c.full}?`, () => run('minigame_start', { kind: 'skill', card: k }))}
+                onClick={() => setMgModal({ card: k, game: 'random' })}
                 className="rounded-[3px] bg-ink border border-cream/15 p-3 text-left disabled:opacity-30 active:bg-ink-line"
               >
                 <Icon name={c.icon} size={24} className="text-gold" />
-                <div className="font-semibold text-sm">{c.game}</div>
-                <div className="text-[11px] text-cream/50">{taken ? 'karta już zdobyta' : c.full}</div>
+                <div className="font-semibold text-sm">{c.full}</div>
+                <div className="text-[11px] text-cream/50">{taken ? 'karta już zdobyta' : 'do zdobycia'}</div>
               </button>
             );
           })}
@@ -383,26 +382,27 @@ function DayAdmin({ g, run, busy, ask }) {
       <Modal open={!!mgModal} onClose={() => setMgModal(null)} tone="dark">
         {mgModal && (
           <>
-            <Title>{mgModal.kind === 'war' ? 'Wojna' : 'Targ'}</Title>
-            <Label className="mt-4 mb-2">O jaką rolę gracie?</Label>
+            <Label>Stawka</Label>
+            <Title className="mt-1">{mgModal.rewardRole ? `Rola: ${SPECIAL[mgModal.rewardRole].name}` : CARD_INFO[mgModal.card].full}</Title>
+            <Label className="mt-4 mb-2">Mini-gra</Label>
             <div className="grid grid-cols-2 gap-2">
-              {Object.entries(SPECIAL).map(([k, r]) => (
-                <button key={k} onClick={() => setMgModal({ ...mgModal, rewardRole: k })} className={`rounded-[3px] p-3 border-2 ${mgModal.rewardRole === k ? 'bg-gold text-ink border-ink' : 'bg-ink border-cream/20'}`}>
-                  <Icon name={r.icon} size={24} />
-                  <div className="font-semibold">{r.name}</div>
+              {[['random', { name: 'Losuj z puli', icon: 'dice' }], ...Object.entries(GAME_INFO)].map(([k, info]) => (
+                <button
+                  key={k}
+                  onClick={() => setMgModal({ ...mgModal, game: k })}
+                  className={`flex items-center gap-2 rounded-[3px] p-2.5 border-2 text-left text-sm ${k === 'random' ? 'col-span-2' : ''} ${mgModal.game === k ? 'bg-gold text-ink border-ink' : 'bg-ink border-cream/20'}`}
+                >
+                  <Icon name={info.icon} size={18} /> <span className="font-semibold">{info.name}</span>
                 </button>
               ))}
             </div>
-            {mgModal.kind === 'war' && (
-              <>
-                <Label className="mt-4 mb-2">Liczba rund: {mgModal.rounds}</Label>
-                <input type="range" min={1} max={10} value={mgModal.rounds} onChange={(e) => setMgModal({ ...mgModal, rounds: Number(e.target.value) })} className="w-full accent-blood" />
-              </>
-            )}
             <p className="text-xs text-cream/50 mt-3">
-              {(g.bodyguardId && mgModal.rewardRole === 'bodyguard') || (g.sheriffId && mgModal.rewardRole === 'sheriff') || (g.medicId && mgModal.rewardRole === 'medic')
-                ? 'Uwaga: ta rola jest już zajęta – nominacja przekaże ją nowej osobie.'
-                : 'Zwycięzca nominuje gracza (lub siebie) na wybraną rolę.'}
+              {mgModal.rewardRole
+                ? g[`${mgModal.rewardRole}Id`]
+                  ? 'Uwaga: ta rola jest już zajęta – nominacja przekaże ją nowej osobie.'
+                  : 'Zwycięzca nominuje gracza (lub siebie) na tę rolę.'
+                : 'Zwycięzca w sekrecie dostaje kartę.'}
+              {mgModal.game === 'random' && ' Gra zostanie wylosowana z puli ustawionej w autopilocie.'}
             </p>
             <Button
               className="w-full mt-4"
@@ -511,7 +511,6 @@ function PlayersAdmin({ g, run, ask }) {
             {x.isHost && <span className="text-gold" title="Host"><Icon name="crown" size={15} /></span>}
             {g.sheriffId === x.id && <span className="text-gold"><Icon name="badge" size={15} /></span>}
             {g.bodyguardId === x.id && <span className="text-gold"><Icon name="hand" size={15} /></span>}
-            {g.medicId === x.id && <span className={g.medicUsed ? 'text-cream/30' : 'text-gold'}><Icon name="medic" size={15} /></span>}
             {x.cards.map((c) => (
               <span key={c.id} className={c.used ? 'opacity-30' : ''}>
                 <Icon name={CARD_INFO[c.type].icon} size={15} />
@@ -561,9 +560,6 @@ function PlayersAdmin({ g, run, ask }) {
               </Button>
               <Button variant="gold" className="text-sm" disabled={!p.alive} onClick={() => run('set_role', { role: 'bodyguard', playerId: g.bodyguardId === p.id ? null : p.id })}>
                 {g.bodyguardId === p.id ? 'Odbierz Ochr.' : 'Daj Ochroniarza'}
-              </Button>
-              <Button variant="gold" className="text-sm col-span-2" disabled={!p.alive} onClick={() => run('set_role', { role: 'medic', playerId: g.medicId === p.id ? null : p.id })}>
-                {g.medicId === p.id ? 'Odbierz Medyka' : `Daj Medyka${g.medicUsed ? ' (wskrzeszenie zużyte)' : ''}`}
               </Button>
               <Button variant="ghost" className="text-sm col-span-2" onClick={() => run('set_host', { playerId: p.id, isHost: !p.isHost })}>
                 <Icon name="crown" size={16} /> {p.isHost ? 'Odbierz panel hosta w aplikacji' : 'Daj panel hosta w aplikacji'}

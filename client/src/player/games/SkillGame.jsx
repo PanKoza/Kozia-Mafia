@@ -2,16 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import { Button, GameHeader, Label, Num, Panel, useAction } from '../../components/ui.jsx';
 import { HAPTIC, vibrate } from '../../lib/haptics.js';
-import { CARD_INFO } from '../../lib/labels.js';
+import { gameInfo, rewardInfo } from '../../lib/labels.js';
 import { flags } from '../../lib/storage.js';
 import BlackjackGame from './BlackjackGame.jsx';
 import PokerGame from './PokerGame.jsx';
+import CardResult from './CardResult.jsx';
 
 const UNIT = { poker: 'żetonów', memory: 'w sekwencji', blackjack: 'żetonów', targets: 'pkt', pickpocket: 'pkt' };
 
 export default function SkillGame({ state, act }) {
   const mg = state.minigame;
-  const info = CARD_INFO[mg.card];
+  const game = gameInfo(mg);
+  const reward = rewardInfo(mg);
   // Remember a started attempt so a reload can't give a second try.
   const attemptKey = `skill:${mg.id}:${state.me.id}`;
   const [phase, setPhase] = useState(() => (flags.get(attemptKey) ? 'abandoned' : 'intro'));
@@ -35,14 +37,7 @@ export default function SkillGame({ state, act }) {
   if (mg.stage === 'finished')
     return (
       <div className="space-y-4">
-        <GameHeader tone={mg.iWon ? 'red' : 'paper'} icon={mg.iWon ? info.icon : 'target'} kicker={info.game} title={mg.iWon ? 'Wygrywasz!' : 'Koniec gry'}>
-          {mg.iWon ? (
-            <p className="font-mono text-sm">Zdobywasz <b>{info.full}</b>. Znajdziesz ją w zakładce Akta. Nikt nie wie, że ją masz.</p>
-          ) : (
-            <p className="font-mono text-sm text-ink/70">{mg.myScore != null ? `Twój wynik: ${mg.myScore} ${UNIT[mg.game]} · miejsce ${mg.myPlace}.` : 'Nie zagrałeś w tej rundzie.'} Karta trafiła do kogoś innego…</p>
-          )}
-          <p className="font-mono text-[11px] mt-3 opacity-55">Czekamy, aż host zamknie mini-grę.</p>
-        </GameHeader>
+        <CardResult mg={mg}>{mg.myScore != null ? `Twój wynik: ${mg.myScore} ${UNIT[mg.game]} · miejsce ${mg.myPlace}.` : 'Nie zagrałeś w tej rundzie.'}</CardResult>
       </div>
     );
 
@@ -77,8 +72,8 @@ export default function SkillGame({ state, act }) {
   if (phase === 'intro')
     return (
       <div className="space-y-4">
-        <GameHeader icon={info.icon} kicker={`Nagroda: ${info.full}`} title={info.game}>
-          <p className="font-mono text-[13px] text-ink/75 leading-snug">{info.gameDesc}</p>
+        <GameHeader icon={reward?.icon ?? game.icon} kicker={`Nagroda: ${reward?.name ?? '—'}`} title={game.name}>
+          <p className="font-mono text-[13px] text-ink/75 leading-snug">{game.desc}</p>
         </GameHeader>
         <div data-reveal className="flex items-center gap-3 border border-blood-light/40 px-4 py-3 font-mono text-xs text-cream/75">
           <Icon name="bolt" size={16} className="text-blood-light" /> Masz <b>jedną próbę</b>. Nie odświeżaj strony w trakcie gry!

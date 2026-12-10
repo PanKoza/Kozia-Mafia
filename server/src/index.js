@@ -301,7 +301,6 @@ const PLAYER_ACTIONS = {
   poker: (g, p, a) => M.pokerAction(g, p, a),
   race: (g, p, a) => M.raceAction(g, p, a),
   trust_choose: (g, p, a) => M.trustChoose(g, p, a),
-  medic_revive: (g, p, a) => E.medicRevive(g, p, a.targetId),
   ready: (g, p, a) => setReady(g, p, a.ready !== false),
 };
 

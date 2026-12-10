@@ -31,7 +31,7 @@ export function createGame({ name, mafiaCount = 2, revealRoles = true, autopilot
     settings: {
       mafiaCount: Math.max(1, Number(mafiaCount) || 1),
       revealRoles: !!revealRoles,
-      auto: { ...AUTO_DEFAULTS, games: [...AUTO_DEFAULTS.games], enabled: !!autopilot },
+      auto: { ...AUTO_DEFAULTS, games: [...AUTO_DEFAULTS.games], rewards: [...AUTO_DEFAULTS.rewards], enabled: !!autopilot },
     },
     timer: null, // countdown of the autopilot (see autopilot.js)
     status: 'lobby', // lobby | running | ended
@@ -41,8 +41,6 @@ export function createGame({ name, mafiaCount = 2, revealRoles = true, autopilot
     players: [],
     bodyguardId: null,
     sheriffId: null,
-    medicId: null,
-    medicUsed: false,
     awardedCards: [],
     vote: null,
     lastVote: null,
@@ -151,7 +149,6 @@ function eliminate(g, p, cause) {
   pushInbox(p, 'Zostałeś wyeliminowany. Możesz dalej obserwować grę, ale nie zdradzaj niczego!', 'death');
   if (g.bodyguardId === p.id) g.bodyguardId = null;
   if (g.sheriffId === p.id) g.sheriffId = null;
-  if (g.medicId === p.id) g.medicId = null;
 }
 
 export function checkWin(g) {
@@ -197,8 +194,6 @@ export function newGame(g) {
     winner: null,
     bodyguardId: null,
     sheriffId: null,
-    medicId: null,
-    medicUsed: false,
     awardedCards: [],
     vote: null,
     lastVote: null,
@@ -410,19 +405,26 @@ export function endNight(g) {
 export function assignSpecialRole(g, roleKey, playerId, byNick) {
   const role = SPECIAL_ROLES[roleKey];
   if (!role) fail('Nieznana rola.');
+  // Who holds a special role is secret – only the holder (and the nominator) know.
+  const prev = getPlayer(g, g[role.field]);
+  const dropPrev = (newId) => {
+    if (prev && prev.id !== newId) pushInbox(prev, `Nie jesteś już: ${role.name}. Rola trafiła w inne ręce.`, 'info');
+  };
   if (playerId === null) {
+    dropPrev(null);
     g[role.field] = null;
     pushFeed(g, `Rola ${role.name} jest teraz wolna.`, 'info');
     return;
   }
   const p = getPlayer(g, playerId);
   if (!p?.alive) fail('Ten gracz nie bierze udziału w grze.');
+  dropPrev(p.id);
   g[role.field] = p.id;
   pushFeed(
     g,
     byNick
-      ? `⭐ ${byNick} nominuje gracza ${p.nick} na rolę: ${role.name}!`
-      : `⭐ ${p.nick} otrzymuje rolę: ${role.name}.`,
+      ? `⭐ ${byNick} w tajemnicy wybiera, kto zostanie: ${role.name}. Kto to? Tego nie wie nikt…`
+      : `⭐ Rola ${role.name} została przydzielona w tajemnicy.`,
     'role'
   );
   pushInbox(
@@ -430,9 +432,6 @@ export function assignSpecialRole(g, roleKey, playerId, byNick) {
     {
       sheriff: 'Jesteś SZERYFEM. Raz dziennie możesz sprawdzić, czy wybrany gracz jest mafią.',
       bodyguard: 'Jesteś OCHRONIARZEM. Każdej nocy możesz ochronić jedną osobę (także siebie) przed mafią.',
-      medic: g.medicUsed
-        ? 'Jesteś MEDYKIEM – ale wskrzeszenie zostało już w tej grze wykorzystane.'
-        : 'Jesteś MEDYKIEM. Raz na całą grę możesz w dzień wskrzesić jednego wyeliminowanego gracza.',
     }[roleKey],
     'role'
   );
@@ -449,27 +448,6 @@ export function sheriffCheck(g, p, targetId) {
   const isMafia = t.role === 'mafia';
   pushInbox(p, `🔎 Śledztwo Szeryfa: ${t.nick} jest ${isMafia ? 'MAFIOZĄ' : 'OBYWATELEM'}.`, isMafia ? 'danger' : 'success');
   return { targetNick: t.nick, isMafia };
-}
-
-export function medicRevive(g, p, targetId) {
-  requireRunning(g);
-  requireAlive(p);
-  if (g.medicId !== p.id) fail('Nie jesteś Medykiem.');
-  if (g.medicUsed) fail('Wskrzeszenie zostało już wykorzystane w tej grze.');
-  if (g.phase !== 'day') fail('Wskrzeszać można tylko w dzień (poza obradami).');
-  const t = getPlayer(g, targetId);
-  if (!t) fail('Nie ma takiego gracza.');
-  if (t.alive) fail('Ten gracz żyje.');
-  t.alive = true;
-  t.revealedRole = null;
-  g.medicUsed = true;
-  pushFeed(g, `💉 Medyk ${p.nick} wskrzesza gracza ${t.nick}! ${t.nick} wraca do gry.`, 'info');
-  pushInbox(t, `💉 Medyk ${p.nick} przywrócił Cię do życia! Wracasz do gry ze swoją dawną rolą.`, 'success');
-  pushInbox(p, `💉 Wskrzesiłeś gracza ${t.nick}. To było Twoje jedyne wskrzeszenie.`, 'success');
-  notify(g, t.id, 'Wracasz do gry!', `Medyk ${p.nick} Cię wskrzesił.`);
-  notify(g, 'all', 'Wskrzeszenie!', `${t.nick} wraca do gry.`);
-  checkWin(g);
-  return { targetNick: t.nick };
 }
 
 /* ------------------------------------------------------------------ */

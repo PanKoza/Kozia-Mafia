@@ -81,7 +81,7 @@ function Day({ state }) {
 
       {lv && <VoteResult lv={lv} />}
 
-      {me.alive && (me.isSheriff || (me.isMedic && !game.medicUsed) || unusedCards.length > 0 || Object.values(me.effects).some(Boolean)) && (
+      {me.alive && (me.isSheriff || unusedCards.length > 0 || Object.values(me.effects).some(Boolean)) && (
         <Panel data-reveal className="!border-gold/40">
           <Rule className="mb-3">
             <span className="text-gold">Twoje atuty · zakładka Akta</span>
@@ -90,11 +90,6 @@ function Day({ state }) {
             {me.isSheriff && (
               <li className="flex items-center gap-2.5">
                 <Icon name="badge" size={17} className="text-gold" /> Śledztwo Szeryfa {me.sheriffUsedToday ? <span className="text-cream/40">– jutro</span> : <Badge tone="gold">dostępne</Badge>}
-              </li>
-            )}
-            {me.isMedic && !game.medicUsed && (
-              <li className="flex items-center gap-2.5">
-                <Icon name="medic" size={17} className="text-gold" /> Wskrzeszenie Medyka <Badge tone="gold">dostępne</Badge>
               </li>
             )}
             {unusedCards.map((c) => (

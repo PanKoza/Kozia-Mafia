@@ -65,7 +65,7 @@ New Project → repozytorium → `Root Directory: client`, framework Vite. Zmien
 2. Gracze otwierają link → animowane intro z wibracją → nick + hasło → poczekalnia (warto włączyć powiadomienia).
 3. Host klika **Rozpocznij grę** → losowanie ról, powiadomienie, ostrzeżenie o ochronie telefonu, samouczek, odsłonięcie roli (przytrzymaj kartę).
 4. Każdy dzień składa się z faz (domyślnie przełącza je **autopilot**, host może też sterować ręcznie):
-   - **Mini-gry**: ⚔️ Wojna i 🍎 Targ (nagroda: nominacja na Szeryfa/Ochroniarza), 4 gry zręcznościowe (nagroda: karty).
+   - **Mini-gry**: każda toczy się o stawkę – rolę specjalną (zwycięzca nominuje) albo kartę (zwycięzca dostaje ją w sekrecie). Sama gra jest **losowana z puli** (opis niżej).
    - **🏛️ Obrady miasta**: wszyscy głosują, najwięcej głosów = eliminacja (remis/wstrzymanie = nikt).
    - **🌙 Noc mafii**: mafia wybiera ofiarę (głosy na żywo + tajny czat), Ochroniarz chroni.
 5. Gra kończy się automatycznie: brak mafii → wygrywają Obywatele; mafii tyle co obywateli → wygrywa Mafia.
@@ -73,10 +73,11 @@ New Project → repozytorium → `Root Directory: client`, framework Vite. Zmien
 
 ### Autopilot (gra toczy się sama)
 Domyślnie włączony w nowych grach. Serwer sam prowadzi grę i przełącza rundy i etapy mini-gier:
-- **Dzień 1 (otwarcie):** po kolei mini-gry o wszystkie wolne role (Wojna → Szeryf, Targ → Ochroniarz, Wyścig → Medyk), a zaraz potem **pierwsza noc mafii** – w dniu 1 nie ma obrad.
-- **Kolejne dni:** poranek → mini-gra (o karty albo o rolę, która się zwolniła) → dyskusja → **obrady miasta** → wyniki → noc → kolejny dzień. Każdy etap ma licznik widoczny u góry ekranu u wszystkich graczy.
+- **Dzień 1 (otwarcie):** mini-gra o pierwszą rolę (🛡️ Ochroniarz – żeby już pierwsza noc miała ochronę), a zaraz potem **pierwsza noc mafii** – w dniu 1 nie ma obrad.
+- **Dzień 2:** mini-gra o drugą rolę (⭐ Szeryf) → dyskusja → **obrady miasta** → noc.
+- **Od dnia 3:** poranek → mini-gra (o karty albo o rolę, która się zwolniła) → dyskusja → **obrady miasta** → wyniki → noc → kolejny dzień. Każdy etap ma licznik widoczny u góry ekranu u wszystkich graczy.
 - Gdy wszyscy już zdecydowali (oddali głosy, mafia zgodnie wybrała cel i Ochroniarz kogoś chroni, wszyscy obstawili/podali ceny/zagrali), licznik skraca się do 8 s.
-- Mini-gry są losowane: najpierw o wolne role, potem o niezdobyte karty. Liczbę mini-gier dziennie od dnia 2 (0–3), wszystkie czasy i listę gier w losowaniu ustawia się w panelu.
+- Stawki idą po kolei: najpierw wolne role, potem niezdobyte karty; gra do każdej stawki jest losowana z puli. Liczbę mini-gier dziennie od dnia 2 (0–3), wszystkie czasy, stawki („O co się gra”) i skład puli („Pula mini-gier”) ustawia się w panelu.
 - Kto nie zdąży: w Wojnie pojedynek przepada, w Pakcie liczy się współpraca, w Wyścigu żetony są rozkładane losowo, w Pokerze następuje czekanie/pas, a zwycięzca, który nie nominuje w czasie, nominuje sam siebie.
 - **Jestem gotowy** – każdy gracz biorący udział w etapie może kliknąć przycisk obok licznika (widać np. 5/7). Gdy gotowi są wszyscy żywi uczestnicy, odliczanie kończy się od razu; kliknięcie ponownie cofa gotowość. Przycisku nie ma, gdy czeka się na ruch jednej osoby (tura w Wyścigu, ruch w Pokerze, nominacja).
 - **Zasady przed każdą mini-grą:** gdy mini-gra startuje, każdy telefon pokazuje animowane intro (kurtyna, tytuł, nagroda) i zasady krok po kroku. Serwer daje na to osobny czas (domyślnie 30 s, `0` wyłącza przerwę); gdy wszyscy klikną „Rozumiem – gram!”, gra rusza od razu. Zasady wszystkich mini-gier są też w zakładce *Zasady*.
@@ -91,43 +92,59 @@ Domyślnie włączony w nowych grach. Serwer sam prowadzi grę i przełącza run
 ### Role specjalne
 - **⭐ Szeryf** – raz dziennie sprawdza, czy gracz jest mafią.
 - **💪 Ochroniarz** – co noc chroni jedną osobę (także siebie).
-- **💉 Medyk** – raz na całą grę może w dzień wskrzesić jednego wyeliminowanego gracza (gra o tę rolę: 🏇 Wyścig).
-Każdą z tych ról może dostać mafioza. Nominacja jest publiczna.
+Każdą z tych ról może dostać mafioza. **Kto ma rolę, jest tajne** – wie tylko on sam i zwycięzca mini-gry, który go nominował (kronika nie podaje nazwisk, zakładka Gracze pokazuje tylko własną rolę; wszystko wychodzi na jaw po końcu gry).
 
-### Karty (każda może zostać zdobyta raz na grę) i gry o nie
-| Karta | Gra zręcznościowa | Działanie |
-|---|---|---|
-| ✌️ Podwójny Głos | **Kozi Poker** – Texas Hold'em wszystkich graczy przy jednym stole; największy stos, gdy host zamknie stół | głos x2 w najbliższych obradach (aktywacja w dzień) |
-| 🔎 Sprawdzenie | **Pamięć Capo** – najdłuższa zapamiętana sekwencja | sprawdza rolę jednego gracza |
-| 🛡️ Immunitet | **Kozi Blackjack** – każdy ma 100 żetonów, gra przeciw krupierowi (lub nie gra); najwięcej żetonów, gdy host zamknie kasyno | nie można na Ciebie głosować w najbliższych obradach |
-| 🦺 Ochrona przed Mafią | **Strzelnica Don Kozła** – trafiaj kapelusze, omijaj mleko (20 s) | mafia nie może Cię wyeliminować najbliższej nocy |
-| 🚫 Weto | **Kozi Pakt** – gra o zaufaniu i zdradzie (opis niżej) | unieważnia najbliższe (lub trwające) głosowanie miasta – nikt nie odpada; anonimowo |
-| 🧲 Kradzież | **Kieszonkowiec** – 5 rund refleksu: gdy strażnik się odwróci, łap portfel (za wcześnie = 0 pkt w rundzie) | zabiera wybranemu graczowi losową nieużytą kartę (anonimowo; jeśli nie ma kart – przepada) |
+### Pula mini-gier
+Nagrody nie są przypisane do konkretnych gier. Gdy startuje mini-gra o rolę albo kartę, serwer **losuje grę z puli** (bez powtórzenia ostatnio rozegranej, jeśli w puli jest więcej gier). Host w panelu może też wybrać grę ręcznie. Pula (domyślnie wszystkie):
 
-W grach zręcznościowych każdy gracz ma jedną próbę; zwycięzca dostaje kartę w tajemnicy.
+| Gra | Opis |
+|---|---|
+| ⚔️ **Wojna** | pary, talia 2–A (opis niżej) |
+| 🍎 **Targ** | tajne ceny owoców (opis niżej) |
+| 🏇 **Wyścig** | zakłady na zwierzęta (opis niżej) |
+| 🤝 **Kozi Pakt** | zaufanie i zdrada (opis niżej) |
+| ♠️ **Kozi Poker** | Texas Hold'em wszystkich graczy przy jednym stole; największy stos, gdy host zamknie stół |
+| 🃏 **Kozi Blackjack** | każdy ma 100 żetonów, gra przeciw krupierowi (lub nie gra); najwięcej żetonów, gdy host zamknie kasyno |
+| 🧠 **Pamięć Capo** | najdłuższa zapamiętana sekwencja |
+| 🎯 **Strzelnica Don Kozła** | trafiaj kapelusze, omijaj mleko (20 s) |
+| 👛 **Kieszonkowiec** | 5 rund refleksu: gdy strażnik się odwróci, łap portfel (za wcześnie = 0 pkt w rundzie) |
+
+Gra o **rolę**: zwycięzca jest ogłaszany i w tajemnicy nominuje kogoś (albo siebie). Gra o **kartę**: zwycięzca dostaje ją w tajemnicy.
+
+Po każdej rozstrzygniętej mini-grze wszyscy widzą animację **„Kto zostaje…?”** – bęben z nickami kręci się i zatrzymuje: u osoby, która dostała nagrodę, na jej nicku (i odkrywa rolę/kartę), u nominującego – na wybranej osobie, a u wszystkich pozostałych na „? ? ?” z pieczątką *Ściśle tajne*. W grach zręcznościowych każdy gracz ma jedną próbę.
+
+### Karty (każda może zostać zdobyta raz na grę)
+| Karta | Działanie |
+|---|---|
+| ✌️ Podwójny Głos | głos x2 w najbliższych obradach (aktywacja w dzień) |
+| 🔎 Sprawdzenie | sprawdza rolę jednego gracza |
+| 🛡️ Immunitet | nie można na Ciebie głosować w najbliższych obradach |
+| 🦺 Ochrona przed Mafią | mafia nie może Cię wyeliminować najbliższej nocy |
+| 🚫 Weto | unieważnia najbliższe (lub trwające) głosowanie miasta – nikt nie odpada; anonimowo |
+| 🧲 Kradzież | zabiera wybranemu graczowi losową nieużytą kartę (anonimowo; jeśli nie ma kart – przepada) |
 
 **Kozi Poker** (No-Limit Texas Hold'em) liczony jest na serwerze: 1000 żetonów na start, ciemne 10/20 podwajane co 10 rozdań, pule poboczne przy all-in, karty przeciwników widać tylko przy odkryciu na końcu. Kolejne rozdanie startuje, gdy ktoś przy stole (albo host) kliknie „Następne rozdanie”. Host może „wymusić ruch” gracza, który zwleka (czekanie lub pas). Zamknięcie stołu w trakcie rozdania zwraca stawki; remis na szczycie rozstrzyga losowanie.
 
 **Kozi Blackjack** liczony jest na serwerze (uczciwe losowanie). Zasady: min. zakład 5, krupier dobiera do 17, blackjack płaci 3:2, podwojenie na dwóch pierwszych kartach, bez splitu. Gracz sam decyduje, ile i czy w ogóle gra. Gdy host kończy grę, otwarte rozdania są zwracane, a remis na szczycie rozstrzyga losowanie.
 
 ### Wojna
-Każdy ma talię 2–A, każdej wartości używa raz. Losowe pary co rundę, wyższa karta = punkt, remis = WOJNA (kolejne karty, stawka +1). Najwięcej punktów po N rundach (ustawia host) = nominacja. Remis na szczycie rozstrzyga losowanie.
+Każdy ma talię 2–A, każdej wartości używa raz. Losowe pary co rundę, wyższa karta = punkt, remis = WOJNA (kolejne karty, stawka +1). Najwięcej punktów po 4 rundach = wygrana stawki. Remis na szczycie rozstrzyga losowanie.
 
 ### Targ
 6 owoców (przy mniejszej liczbie graczy mniej rodzajów, żeby każda grupa miała ≥2 osoby), każdy gracz ma 2 różne, rozkład zrównoważony. 4 rundy: negocjacje → tajne ceny $1–5 → wyniki. Popyt = liczba sprzedawców owocu; całość sprzedaje najniższa cena (remis = podział). Żetony: 🔄 Zmiana (ogłaszana publicznie) i 🤐 Sekret (ukrywa wyniki owocu, także cudzego) – po jednym, max 1 na rundę.
 
-### Kozi Pakt (o Kartę Weto)
+### Kozi Pakt
 Kilka rund (domyślnie 4, ostatnia liczy się x2). Co rundę losowe pary (bez powtórek, jeśli się da) – pary są znane od razu, więc jest czas na rozmowy, obietnice i sojusze. Potem każdy w tajemnicy wybiera 🤝 Współpracę albo 🔪 Zdradę: obie współpraca 3:3, zdrada na współpracującego 5:0, obie zdrady 1:1. Kto się nie zdecyduje – współpracuje. Przy nieparzystej liczbie graczy ktoś pauzuje (+2).
 - Wynik pary znają tylko jej członkowie, publicznie podawana jest wyłącznie **liczba zdrad** w rundzie – można więc kłamać, kto kogo wystawił.
 - Raz na grę żeton **Va banque** podwaja własne punkty w rundzie.
-- Sumy są tajne; najwięcej punktów (remis – losowanie) w sekrecie dostaje Kartę Weto.
+- Sumy są tajne; najwięcej punktów (remis – losowanie) wygrywa stawkę.
 
-### Wyścig (o Medyka)
-Pies, Koń, Żółw, Zając i Orzeł. Każdy obstawia w tajemnicy 2 zwierzęta, a pozostałe 3 żetony trafiają do puli ruchu (im więcej osób obstawi zwierzę, tym mniej jego żetonów w puli). Tor: start, 12 pól, meta.
+### Wyścig
+Pies, Koń, Żółw, Zając i Orzeł. Każdy obstawia w tajemnicy 2 zwierzęta, a pozostałe 3 żetony trafiają do puli ruchu (im więcej osób obstawi zwierzę, tym mniej jego żetonów w puli). Tor: start, 7 pól, meta – wyścig kończy się zwykle po kilku rundach.
 - W swojej turze gracz pobiera 3 losowe żetony z puli rundy i kładzie je na polach 1, 2 i 3. Gdy wszyscy skończą, na każdym polu rusza się zwierzę z **największą unikalną** liczbą żetonów (remisy odpadają) o tyle pól, ile wynosi numer pola.
 - Kolejność graczy jest losowana na początku każdej rundy. Jedna osoba na rundę może spasować (nie pobiera żetonów) – w kolejnej rundzie rusza się ostatnia.
 - W trakcie wyścigu każdy widzi panel **Twój zakład**: swoje dwa zwierzęta, ich pole i obecne miejsce oraz ile punktów dałyby, gdyby wyścig skończył się teraz.
-- Koniec, gdy pierwsze zwierzę minie metę. Za obstawione zwierzęta: 1. miejsce +3, 2. +2, 3. +1, oba na podium +1. Oba na 1. i 2. miejscu = immunitet w najbliższych obradach. Najwięcej punktów nominuje Medyka, najmniej – zostaje ogłoszony kandydatem do eliminacji.
+- Koniec, gdy pierwsze zwierzę minie metę. Za obstawione zwierzęta: 1. miejsce +3, 2. +2, 3. +1, oba na podium +1. Oba na 1. i 2. miejscu = immunitet w najbliższych obradach. Najwięcej punktów wygrywa stawkę, najmniej – zostaje ogłoszony kandydatem do eliminacji.
 
 ## Zapamiętywanie sesji
 Token gracza i ostatni stan gry są w `localStorage` – odświeżenie lub zamknięcie przeglądarki nie wylogowuje. Gdy ktoś wyczyści dane, host w panelu (klik w gracza → **Link powrotu**) wysyła mu osobisty link powrotu.

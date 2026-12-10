@@ -3,7 +3,7 @@ import Icon from '../../components/Icon.jsx';
 import { Badge, Button, GameHeader, Label, Num, Panel, Rule, useAction } from '../../components/ui.jsx';
 import { useReveal } from '../../lib/motion.js';
 import { HAPTIC, vibrate } from '../../lib/haptics.js';
-import { cardLabel, SPECIAL } from '../../lib/labels.js';
+import { cardLabel, rewardInfo } from '../../lib/labels.js';
 
 const ALL = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 const SUITS = ['♠', '♥', '♦', '♣'];
@@ -62,7 +62,7 @@ export default function WarGame({ state, act }) {
     <div ref={scope} className="space-y-4">
       <GameHeader icon="swords" kicker={`Mini-gra · runda ${mg.round}/${mg.totalRounds}`} title="Wojna">
         <Badge tone="red">
-          <Icon name={SPECIAL[mg.rewardRole].icon} size={11} /> Nagroda: {SPECIAL[mg.rewardRole].name}
+          <Icon name={rewardInfo(mg)?.icon} size={11} /> Nagroda: {rewardInfo(mg)?.name}
         </Badge>
       </GameHeader>
 

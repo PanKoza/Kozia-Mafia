@@ -1,5 +1,4 @@
 import { timerView } from './autopilot.js';
-import { CARDS } from './constants.js';
 import { sellersOf } from './minigames.js';
 import { seatView } from './blackjack.js';
 import { pokerView } from './poker.js';
@@ -54,7 +53,6 @@ export function playerView(g, p) {
       effects: p.effects,
       isBodyguard: g.bodyguardId === p.id,
       isSheriff: g.sheriffId === p.id,
-      isMedic: g.medicId === p.id,
       isHost: !!p.isHost,
       sheriffUsedToday: p.sheriffLastDay === g.day,
       inbox: p.inbox.slice(-50),
@@ -67,10 +65,9 @@ export function playerView(g, p) {
       day: g.day,
       winner: g.winner,
       settings: g.settings,
-      bodyguardId: g.bodyguardId,
-      sheriffId: g.sheriffId,
-      medicId: g.medicId ?? null,
-      medicUsed: !!g.medicUsed,
+      // Special roles are secret: everyone sees only their own (all of them after the game).
+      bodyguardId: ended || g.bodyguardId === p.id ? g.bodyguardId : null,
+      sheriffId: ended || g.sheriffId === p.id ? g.sheriffId : null,
       awardedCards: g.awardedCards,
       feed: g.feed.slice(-80),
       lastVote: g.lastVote,
@@ -94,14 +91,26 @@ function minigamePlayerView(g, p) {
   const common = {
     id: mg.id,
     type: mg.type,
+    game: mg.game,
+    card: mg.card ?? null,
     stage: mg.stage,
     round: mg.round,
     totalRounds: mg.totalRounds,
     rewardRole: mg.rewardRole,
     participating: mg.participants.includes(p.id),
     participantCount: mg.participants.length,
-    winnerId: mg.type === 'skill' || mg.type === 'trust' ? (mg.winnerId === p.id ? p.id : null) : mg.winnerId,
-    nomineeId: mg.nomineeId ?? null,
+    // A card is handed out in secret; a role winner nominates publicly.
+    winnerId: mg.card ? (mg.winnerId === p.id ? p.id : null) : mg.winnerId,
+    iWon: !!mg.winnerId && mg.winnerId === p.id,
+    // Only the nominee and the one who chose know who got the role.
+    nomineeId: mg.nomineeId && (p.id === mg.nomineeId || p.id === mg.winnerId) ? mg.nomineeId : null,
+    // Animated "who gets it" reveal – the result is shown only to the recipient.
+    reveal: mg.awarded
+      ? {
+          mine: mg.rewardRole ? mg.nomineeId === p.id : mg.winnerId === p.id,
+          chooser: !!mg.rewardRole && mg.winnerId === p.id,
+        }
+      : null,
     tiebreak: mg.tiebreak ?? null,
     intro: mg.introDone === false, // animated rules are being shown
   };
@@ -164,20 +173,16 @@ function minigamePlayerView(g, p) {
   }
 
   if (mg.type === 'skill') {
-    const lower = CARDS[mg.card].lowerIsBetter;
     const myScore = mg.scores[p.id];
     let myPlace = null;
-    if (mg.stage === 'finished' && myScore !== undefined) {
-      myPlace = 1 + Object.values(mg.scores).filter((s) => (lower ? s < myScore : s > myScore)).length;
+    if ((mg.stage === 'finished' || mg.stage === 'nomination') && myScore !== undefined) {
+      myPlace = 1 + Object.values(mg.scores).filter((s) => s > myScore).length;
     }
     return {
       ...common,
-      card: mg.card,
-      game: mg.game,
       myScore: myScore ?? null,
       submittedCount: Object.keys(mg.scores).length,
       myPlace,
-      iWon: mg.winnerId === p.id,
       bj: mg.game === 'blackjack' ? seatView(mg.bj?.[p.id]) : undefined,
       poker: mg.game === 'poker' ? pokerView(mg.poker, p.id) : undefined,
     };
@@ -196,7 +201,6 @@ function minigamePlayerView(g, p) {
     const myScore = mg.scores[p.id];
     return {
       ...common,
-      card: mg.card,
       stake: mg.round === mg.totalRounds ? 2 : 1,
       partnerId: myPair ? myPair[other] : null,
       bye: mg.byeId === p.id,
@@ -206,8 +210,7 @@ function minigamePlayerView(g, p) {
       decidedCount: Object.keys(mg.choices).length,
       deciderCount: mg.pairs.length * 2,
       myScore: myScore ?? null,
-      myPlace: mg.stage === 'finished' && myScore !== undefined ? 1 + Object.values(mg.scores).filter((s) => s > myScore).length : null,
-      iWon: mg.winnerId === p.id,
+      myPlace: (mg.stage === 'finished' || mg.stage === 'nomination') && myScore !== undefined ? 1 + Object.values(mg.scores).filter((s) => s > myScore).length : null,
       // Public: only how many betrayals happened. Private: your own pair.
       history: mg.history.map((h) => ({ round: h.round, stake: h.stake, betrayals: h.betrayals, mutualTrust: h.mutualTrust, mine: mine(h) })),
     };

@@ -1,4 +1,4 @@
-import { CARD_VALUES, CARDS, FRUITS, MARKET_ROUNDS, SCORE_LIMITS, SPECIAL_ROLES } from './constants.js';
+import { CARD_VALUES, CARDS, FRUITS, GAMES, MARKET_ROUNDS, SCORE_LIMITS, SPECIAL_ROLES } from './constants.js';
 import { assignSpecialRole, giveCard } from './engine.js';
 import { BJ_START_CHIPS, blackjackMove, initBlackjack, refundOpenHand } from './blackjack.js';
 import * as R from './race.js';
@@ -19,8 +19,6 @@ import {
   topOf,
   uid,
 } from './util.js';
-
-const MINIGAME_NAMES = { war: 'Wojna', market: 'Targ', race: 'Wyścig' };
 
 function requireMinigame(g, type) {
   const mg = g.minigame;
@@ -43,75 +41,88 @@ export function startMinigame(g, opts = {}) {
   if (g.minigame) g.minigame.introDone = false;
 }
 
-function createMinigame(g, { kind, rewardRole, card, rounds }) {
+/** The game pool (autopilot settings); old or empty settings fall back to every game. */
+export function gamePool(g) {
+  const pool = (g.settings?.auto?.games ?? []).filter((k) => GAMES[k]);
+  return pool.length ? pool : Object.keys(GAMES);
+}
+
+/** Random game from the pool – preferably not the one played last. */
+export function drawGame(g) {
+  const pool = gamePool(g);
+  const last = g.minigameHistory?.at(-1)?.game;
+  const fresh = pool.filter((k) => k !== last);
+  return pickRandom(fresh.length ? fresh : pool);
+}
+
+/** Human text of the reward: "nominacja na rolę Szeryf" / "Karta Weto". */
+export const rewardText = (mg) => (mg.rewardRole ? `nominacja na rolę ${SPECIAL_ROLES[mg.rewardRole].name}` : CARDS[mg.card].name);
+
+/**
+ * opts: { rewardRole | card, game?, rounds? }. Without game (or game 'random') a game is drawn from the pool.
+ */
+function createMinigame(g, { rewardRole, card, game, rounds }) {
   if (g.status !== 'running') fail('Gra nie jest w toku.');
   if (g.phase !== 'day') fail('Mini-gry rozgrywa się w dzień.');
   if (g.minigame) fail('Inna mini-gra już trwa.');
   const participants = alivePlayers(g).map((p) => p.id);
   if (participants.length < 2) fail('Za mało żywych graczy.');
 
-  if (kind === 'war' || kind === 'market') {
-    if (!SPECIAL_ROLES[rewardRole]) fail('Wybierz rolę, o którą toczy się gra.');
-    const base = { id: uid(4), type: kind, rewardRole, participants, stage: 'negotiation', round: 0, winnerId: null, startedAt: Date.now() };
-    g.minigame = kind === 'war' ? initWar(base, rounds) : initMarket(base);
-    pushFeed(
-      g,
-      `🎲 Mini-gra: ${MINIGAME_NAMES[kind]}! Stawka: nominacja na rolę ${SPECIAL_ROLES[rewardRole].name}. Czas na negocjacje i sojusze.`,
-      'minigame'
-    );
-    notify(g, 'all', `Mini-gra: ${MINIGAME_NAMES[kind]}`, `Do wygrania nominacja na ${SPECIAL_ROLES[rewardRole].name}a!`);
-    return;
-  }
-  if (kind === 'race') {
-    if (g.medicUsed) fail('Medyk wykorzystał już wskrzeszenie – gra o tę rolę nie ma sensu.');
-    g.minigame = R.initRace({ id: uid(4), type: 'race', participants, winnerId: null, startedAt: Date.now() });
-    pushFeed(g, `🏇 Mini-gra: Wyścig! Stawka: nominacja na rolę Medyka. Obstawcie po dwa zwierzęta.`, 'minigame');
-    notify(g, 'all', 'Mini-gra: Wyścig', 'Do wygrania nominacja na Medyka! Obstaw dwa zwierzęta.');
-    return;
-  }
-  if (kind === 'skill') {
-    if (!CARDS[card]) fail('Wybierz kartę.');
+  if (rewardRole) {
+    if (!SPECIAL_ROLES[rewardRole]) fail('Nieznana rola.');
+    card = undefined;
+  } else if (card) {
+    if (!CARDS[card]) fail('Nieznana karta.');
     if (g.awardedCards.includes(card)) fail('Ta karta została już zdobyta w tej grze.');
-    const game = CARDS[card].game;
-    if (game === 'trust') {
-      g.minigame = T.initTrust({ id: uid(4), card, game, participants, winnerId: null, startedAt: Date.now() }, rounds);
-      pushFeed(g, `🤝 Mini-gra: ${CARDS[card].gameName}! Nagroda: ${CARDS[card].name}. Ufasz partnerowi… czy go zdradzisz?`, 'minigame');
-      T.startRound(g, g.minigame);
-      return;
-    }
-    g.minigame = {
-      id: uid(4),
-      type: 'skill',
-      card,
-      game,
-      participants,
-      stage: 'playing',
-      scores: {},
-      submittedAt: {},
-      winnerId: null,
-      startedAt: Date.now(),
-    };
-    if (game === 'poker') {
-      const pk = initPoker(participants);
-      g.minigame.poker = pk;
-      startHand(pk);
-      g.minigame.scores = Object.fromEntries(participants.map((id) => [id, pokerStack(pk, id)]));
-      pushFeed(g, `♠️ ${CARDS[card].gameName}! Nagroda: ${CARDS[card].name}. Wszyscy przy jednym stole, ${PK_START_CHIPS} żetonów na start.`, 'minigame');
-      notify(g, 'all', CARDS[card].gameName, `Texas Hold'em o ${CARDS[card].name}. Siadaj do stołu!`);
-      return;
-    }
-    if (game === 'blackjack') {
-      g.minigame.bj = initBlackjack(participants);
-      g.minigame.scores = Object.fromEntries(participants.map((id) => [id, BJ_START_CHIPS]));
-      pushFeed(g, `🃏 ${CARDS[card].gameName}! Nagroda: ${CARDS[card].name}. Każdy dostaje ${BJ_START_CHIPS} żetonów – najwięcej na koniec wygrywa.`, 'minigame');
-      notify(g, 'all', CARDS[card].gameName, `Nagroda: ${CARDS[card].name}. Masz ${BJ_START_CHIPS} żetonów – graj lub pilnuj puli!`);
-      return;
-    }
-    pushFeed(g, `🎯 Gra zręcznościowa: ${CARDS[card].gameName}! Nagroda: ${CARDS[card].name}. Każdy ma jedną próbę.`, 'minigame');
-    notify(g, 'all', CARDS[card].gameName, `Nagroda: ${CARDS[card].name}. Masz jedną próbę!`);
+  } else fail('Wybierz nagrodę: rolę albo kartę.');
+
+  if (!game || game === 'random') game = drawGame(g);
+  if (!GAMES[game]) fail('Nieznana mini-gra.');
+  const { type, name, emoji } = GAMES[game];
+
+  const base = { id: uid(4), type, game, participants, winnerId: null, startedAt: Date.now() };
+  if (rewardRole) base.rewardRole = rewardRole;
+  else base.card = card;
+  const stake = rewardText(base);
+
+  if (type === 'war' || type === 'market') {
+    g.minigame = type === 'war' ? initWar({ ...base, stage: 'negotiation', round: 0 }, rounds) : initMarket({ ...base, stage: 'negotiation', round: 0 });
+    pushFeed(g, `${emoji} Mini-gra: ${name}! Stawka: ${stake}. Czas na negocjacje i sojusze.`, 'minigame');
+    notify(g, 'all', `Mini-gra: ${name}`, `Do wygrania: ${stake}!`);
     return;
   }
-  fail('Nieznana mini-gra.');
+  if (type === 'race') {
+    g.minigame = R.initRace(base);
+    pushFeed(g, `${emoji} Mini-gra: ${name}! Stawka: ${stake}. Obstawcie po dwa zwierzęta.`, 'minigame');
+    notify(g, 'all', `Mini-gra: ${name}`, `Do wygrania: ${stake}! Obstaw dwa zwierzęta.`);
+    return;
+  }
+  if (type === 'trust') {
+    g.minigame = T.initTrust(base, rounds);
+    pushFeed(g, `${emoji} Mini-gra: ${name}! Stawka: ${stake}. Ufasz partnerowi… czy go zdradzisz?`, 'minigame');
+    T.startRound(g, g.minigame);
+    return;
+  }
+
+  g.minigame = { ...base, stage: 'playing', scores: {}, submittedAt: {} };
+  if (game === 'poker') {
+    const pk = initPoker(participants);
+    g.minigame.poker = pk;
+    startHand(pk);
+    g.minigame.scores = Object.fromEntries(participants.map((id) => [id, pokerStack(pk, id)]));
+    pushFeed(g, `${emoji} ${name}! Stawka: ${stake}. Wszyscy przy jednym stole, ${PK_START_CHIPS} żetonów na start.`, 'minigame');
+    notify(g, 'all', name, `Texas Hold'em – do wygrania: ${stake}. Siadaj do stołu!`);
+    return;
+  }
+  if (game === 'blackjack') {
+    g.minigame.bj = initBlackjack(participants);
+    g.minigame.scores = Object.fromEntries(participants.map((id) => [id, BJ_START_CHIPS]));
+    pushFeed(g, `${emoji} ${name}! Stawka: ${stake}. Każdy dostaje ${BJ_START_CHIPS} żetonów – najwięcej na koniec wygrywa.`, 'minigame');
+    notify(g, 'all', name, `Do wygrania: ${stake}. Masz ${BJ_START_CHIPS} żetonów – graj lub pilnuj puli!`);
+    return;
+  }
+  pushFeed(g, `${emoji} Gra zręcznościowa: ${name}! Stawka: ${stake}. Każdy ma jedną próbę.`, 'minigame');
+  notify(g, 'all', name, `Do wygrania: ${stake}. Masz jedną próbę!`);
 }
 
 export function closeMinigame(g) {
@@ -120,6 +131,7 @@ export function closeMinigame(g) {
   g.minigameHistory.push({
     id: mg.id,
     type: mg.type,
+    game: mg.game,
     card: mg.card,
     rewardRole: mg.rewardRole,
     winnerId: mg.winnerId,
@@ -138,10 +150,7 @@ export function advanceMinigame(g) {
   if (mg.type === 'race') return raceStep(g, mg, () => R.raceAdvance(g, mg));
   if (mg.type === 'trust') {
     const winnerId = T.trustAdvance(g, mg);
-    if (mg.stage !== 'finished') return;
-    if (!winnerId) return pushFeed(g, `${CARDS[mg.card].gameName}: brak zwycięzcy – karta pozostaje w puli.`, 'minigame');
-    giveCard(g, getPlayer(g, winnerId), mg.card);
-    pushFeed(g, `🤝 ${CARDS[mg.card].gameName} zakończony. Zwycięzca w sekrecie otrzymał nagrodę…`, 'minigame');
+    if (mg.stage === 'finished') award(g, mg, winnerId);
   }
 }
 
@@ -157,7 +166,7 @@ export function trustChoose(g, p, payload) {
 /** Runs a race step; once the race has finished, the best ranking wins the nomination. */
 function raceStep(g, mg, fn) {
   fn();
-  if (mg.final && mg.stage === 'round_result') declareWinner(g, mg, mg.ranking, 'Wyścig');
+  if (mg.final && mg.stage === 'round_result') declareWinner(g, mg, mg.ranking);
 }
 
 function requireRace(g, p) {
@@ -180,22 +189,40 @@ export const raceAction = (g, p, { move, animals, fields }) => {
 
 
 /* ------------------------------------------------------------------ */
-/* Nomination (reward of war / market)                                 */
+/* Reward: nomination for a role, or a card handed out in secret       */
 /* ------------------------------------------------------------------ */
 
-function declareWinner(g, mg, scores, label) {
-  const top = topOf(scores);
-  if (!top.length) {
+/**
+ * Hands out the reward to the winner (null = nobody won).
+ * Role → the winner (announced publicly) nominates someone. Card → given in secret, the minigame ends.
+ */
+function award(g, mg, winnerId, top = null) {
+  const label = GAMES[mg.game].name;
+  mg.winnerId = winnerId ?? null;
+  if (!winnerId) {
     mg.stage = 'finished';
-    pushFeed(g, `${label}: brak zwycięzcy.`, 'minigame');
+    pushFeed(g, `${label}: brak zwycięzcy${mg.card ? ' – karta pozostaje w puli' : ''}.`, 'minigame');
     return;
   }
-  mg.winnerId = pickRandom(top);
-  mg.tiebreak = top.length > 1 ? top : null;
+  if (mg.card) {
+    mg.stage = 'finished';
+    if (g.awardedCards.includes(mg.card)) return pushFeed(g, `${label}: koniec gry, ale ${CARDS[mg.card].name} trafiła już do kogoś innego.`, 'minigame');
+    giveCard(g, getPlayer(g, winnerId), mg.card);
+    mg.awarded = true;
+    pushFeed(g, `${GAMES[mg.game].emoji} ${label}: koniec gry. Zwycięzca w sekrecie otrzymał nagrodę…`, 'minigame');
+    return;
+  }
+  mg.tiebreak = top && top.length > 1 ? top : null;
   mg.stage = 'nomination';
-  const tieTxt = top.length > 1 ? ` (remis: ${top.map((id) => nick(g, id)).join(', ')} – zwycięzca wylosowany)` : '';
-  pushFeed(g, `🏆 ${label}: wygrywa ${nick(g, mg.winnerId)}${tieTxt}! Teraz nominuje kogoś na rolę ${SPECIAL_ROLES[mg.rewardRole].name}.`, 'minigame');
-  notify(g, mg.winnerId, 'Wygrałeś mini-grę!', `Nominuj gracza na rolę ${SPECIAL_ROLES[mg.rewardRole].name}.`);
+  const role = SPECIAL_ROLES[mg.rewardRole].name;
+  const tieTxt = mg.tiebreak ? ` (remis: ${top.map((id) => nick(g, id)).join(', ')} – zwycięzca wylosowany)` : '';
+  pushFeed(g, `🏆 ${label}: wygrywa ${nick(g, winnerId)}${tieTxt}! Teraz nominuje kogoś na rolę ${role}.`, 'minigame');
+  notify(g, winnerId, 'Wygrałeś mini-grę!', `Nominuj gracza na rolę ${role}.`);
+}
+
+function declareWinner(g, mg, scores) {
+  const top = topOf(scores);
+  award(g, mg, top.length ? pickRandom(top) : null, top);
 }
 
 export function nominate(g, p, targetId) {
@@ -204,7 +231,9 @@ export function nominate(g, p, targetId) {
   if (mg.winnerId !== p.id) fail('Tylko zwycięzca mini-gry nominuje.');
   requireTarget(g, targetId, { allowSelf: true });
   assignSpecialRole(g, mg.rewardRole, targetId, p.nick);
+  if (targetId !== p.id) pushInbox(p, `Twój tajny wybór: ${nick(g, targetId)} zostaje: ${SPECIAL_ROLES[mg.rewardRole].name}.`, 'info');
   mg.nomineeId = targetId;
+  mg.awarded = true;
   mg.stage = 'finished';
 }
 
@@ -214,6 +243,7 @@ export function hostNominate(g, targetId) {
   requireTarget(g, targetId, { allowSelf: true });
   assignSpecialRole(g, mg.rewardRole, targetId, nick(g, mg.winnerId));
   mg.nomineeId = targetId;
+  mg.awarded = true;
   mg.stage = 'finished';
 }
 
@@ -222,7 +252,7 @@ export function hostNominate(g, targetId) {
 /* ------------------------------------------------------------------ */
 
 function initWar(base, rounds) {
-  const totalRounds = Math.max(1, Math.min(10, Number(rounds) || 5));
+  const totalRounds = Math.max(1, Math.min(10, Number(rounds) || 4));
   return {
     ...base,
     totalRounds,
@@ -247,7 +277,7 @@ function warAdvance(g, mg) {
     return;
   }
   if (mg.stage === 'negotiation' || mg.stage === 'round_result') {
-    if (mg.round >= mg.totalRounds) return declareWinner(g, mg, mg.scores, 'Wojna');
+    if (mg.round >= mg.totalRounds) return declareWinner(g, mg, mg.scores);
     const alive = mg.participants.filter((id) => getPlayer(g, id)?.alive);
     let order = shuffle(alive);
     mg.byeId = null;
@@ -438,7 +468,7 @@ function marketAdvance(g, mg) {
   if (mg.stage === 'results') {
     if (mg.round >= mg.totalRounds) {
       for (const id of mg.participants) pushInbox(getPlayer(g, id), `Targ zakończony. Zarobiłeś łącznie $${mg.money[id]}.`, 'info');
-      return declareWinner(g, mg, mg.money, 'Targ');
+      return declareWinner(g, mg, mg.money);
     }
     mg.round += 1;
     mg.secretFruits = [];
@@ -452,7 +482,7 @@ function marketAdvance(g, mg) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Gry zręcznościowe (karty)                                           */
+/* Gry zręcznościowe i kasyno                                           */
 /* ------------------------------------------------------------------ */
 
 export function skillSubmit(g, p, scoreRaw) {
@@ -517,16 +547,10 @@ function skillFinish(g, mg) {
       mg.scores[id] = seat.chips;
     }
   }
-  const lower = CARDS[mg.card].lowerIsBetter;
-  const top = topOf(mg.scores, lower);
-  mg.stage = 'finished';
-  if (!top.length) {
-    pushFeed(g, `${CARDS[mg.card].gameName}: nikt nie zagrał – karta pozostaje w puli.`, 'minigame');
-    return;
-  }
-  // Tie → blackjack: random draw; other games: the earliest submission wins.
-  mg.winnerId =
+  const top = topOf(mg.scores);
+  if (!top.length) return award(g, mg, null);
+  // Tie → casino games: random draw; other games: the earliest submission wins.
+  const winnerId =
     mg.game === 'blackjack' || mg.game === 'poker' ? pickRandom(top) : top.sort((a, b) => mg.submittedAt[a] - mg.submittedAt[b])[0];
-  giveCard(g, getPlayer(g, mg.winnerId), mg.card);
-  pushFeed(g, `🎯 ${CARDS[mg.card].gameName} zakończona. Zwycięzca w sekrecie otrzymał nagrodę…`, 'minigame');
+  award(g, mg, winnerId);
 }

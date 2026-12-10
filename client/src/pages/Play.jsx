@@ -21,6 +21,7 @@ import PhaseSplash from '../player/PhaseSplash.jsx';
 import MinigameIntro from '../player/games/MinigameIntro.jsx';
 import PlayersTab from '../player/PlayersTab.jsx';
 import PowersTab from '../player/PowersTab.jsx';
+import RewardReveal from '../player/RewardReveal.jsx';
 import { RulesList } from '../player/rules.jsx';
 
 const TABS = [
@@ -137,6 +138,15 @@ function PlayerApp({ code, state, act, hostAct, connected, toast }) {
     setIntroSeen((n) => n + 1);
   }, [introKey]);
 
+  /* Minigame over → animated "who gets it" (once per minigame and device). */
+  const [, setRevealSeen] = useState(0);
+  const revealKey = mg?.reveal ? `mgreveal:${code}:${mg.id}` : null;
+  const showReveal = !!revealKey && !flags.get(revealKey);
+  const closeReveal = useCallback(() => {
+    if (revealKey) flags.set(revealKey);
+    setRevealSeen((n) => n + 1);
+  }, [revealKey]);
+
   /* New private messages → telegram */
   const lastInbox = useRef(me.inbox.at(-1)?.id);
   useEffect(() => {
@@ -191,6 +201,7 @@ function PlayerApp({ code, state, act, hostAct, connected, toast }) {
       <ConnectionBar connected={connected} />
       {splash && <PhaseSplash key={splash.id} {...splash} onDone={() => setSplash(null)} />}
       {showIntro && !splash && <MinigameIntro key={mg.id + introSeen} state={state} act={act} onDone={closeIntro} />}
+      {showReveal && !showIntro && !splash && <RewardReveal key={`reveal-${mg.id}`} state={state} onDone={closeReveal} />}
 
       {/* Header – masthead */}
       <header className="sticky top-0 z-30 bg-ink/85 backdrop-blur-md border-b border-cream/10 safe-top">

@@ -3,7 +3,7 @@ import Icon from '../../components/Icon.jsx';
 import { Badge, Button, GameHeader, Label, Modal, Num, Panel, Title, useAction, useToast } from '../../components/ui.jsx';
 import { useReveal } from '../../lib/motion.js';
 import { HAPTIC, vibrate } from '../../lib/haptics.js';
-import { FRUIT_INFO, SPECIAL } from '../../lib/labels.js';
+import { FRUIT_INFO, rewardInfo } from '../../lib/labels.js';
 
 const F = (k) => FRUIT_INFO[k] ?? { name: k, emoji: '❓' };
 const money = (v) => `$${Number(v).toLocaleString('pl-PL', { maximumFractionDigits: 2 })}`;
@@ -43,7 +43,7 @@ export default function MarketGame({ state, act }) {
         }
       >
         <Badge tone="red">
-          <Icon name={SPECIAL[mg.rewardRole].icon} size={11} /> Nagroda: {SPECIAL[mg.rewardRole].name}
+          <Icon name={rewardInfo(mg)?.icon} size={11} /> Nagroda: {rewardInfo(mg)?.name}
         </Badge>
       </GameHeader>
 

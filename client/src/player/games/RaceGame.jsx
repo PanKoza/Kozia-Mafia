@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import { Badge, Button, GameHeader, Label, Panel, Title, useAction } from '../../components/ui.jsx';
 import { HAPTIC, vibrate } from '../../lib/haptics.js';
-import { ANIMAL_INFO, ANIMALS, RACE_FIELDS, SPECIAL } from '../../lib/labels.js';
+import { ANIMAL_INFO, ANIMALS, RACE_FIELDS, rewardInfo } from '../../lib/labels.js';
 import { useReveal } from '../../lib/motion.js';
 
 const E = (a) => ANIMAL_INFO[a].emoji;
@@ -27,7 +27,7 @@ export default function RaceGame({ state, act }) {
     <div ref={scope} className="space-y-4">
       <GameHeader icon="flag" kicker={mg.round ? `Mini-gra · runda ${mg.round}` : 'Mini-gra · zakłady'} title="Wyścig">
         <Badge tone="red">
-          <Icon name={SPECIAL.medic.icon} size={11} /> Nagroda: {SPECIAL.medic.name}
+          <Icon name={rewardInfo(mg)?.icon} size={11} /> Nagroda: {rewardInfo(mg)?.name}
         </Badge>
       </GameHeader>
 
@@ -59,8 +59,8 @@ function Betting({ mg, run, busy }) {
           <li>Na każdym polu rusza się zwierzę z <b>największą unikalną</b> liczbą żetonów – o tyle pól, ile wynosi numer pola. Remisy odpadają.</li>
           <li>Kolejność graczy jest <b>losowana</b> na początku każdej rundy.</li>
           <li>Zamiast pobierać żetony możesz <b>spasować</b> (raz na rundę, jedna osoba) – w kolejnej rundzie ruszasz się ostatni.</li>
-          <li>Meta za polem 12. Za Twoje zwierzęta: 1. miejsce +3, 2. +2, 3. +1, oba na podium +1. Oba na 1. i 2. miejscu = <b>immunitet</b>.</li>
-          <li>Najwięcej punktów = nominujesz <b>Medyka</b>. Najmniej – zostajesz kandydatem do eliminacji.</li>
+          <li>Meta za polem {RACE_FIELDS}. Za Twoje zwierzęta: 1. miejsce +3, 2. +2, 3. +1, oba na podium +1. Oba na 1. i 2. miejscu = <b>immunitet</b>.</li>
+          <li>Najwięcej punktów = wygrywasz stawkę (<b>{rewardInfo(mg)?.name}</b>). Najmniej – zostajesz kandydatem do eliminacji.</li>
         </ul>
       </Panel>
       <Panel className="border-blood/40">
@@ -143,7 +143,7 @@ function MyBet({ mg }) {
 /* ------------------------------- track ------------------------------ */
 
 function Track({ positions, myBet }) {
-  const cells = RACE_FIELDS + 2; // start + 12 + meta
+  const cells = RACE_FIELDS + 2; // start + RACE_FIELDS + meta
   return (
     <Panel className="!px-3">
       <div className="flex items-center justify-between mb-2 px-1">
