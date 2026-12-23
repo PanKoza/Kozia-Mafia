@@ -6,6 +6,7 @@ import LightRays from './components/bits/LightRays.jsx';
 import SplitText from './components/bits/SplitText.jsx';
 import ShinyText from './components/bits/ShinyText.jsx';
 import Icon from './components/Icon.jsx';
+import InstallPrompt from './components/InstallPrompt.jsx';
 import { Diamonds, GoatMark } from './components/Logo.jsx';
 import { gsap, useGSAP, useSmoothScroll } from './lib/motion.js';
 import { session } from './lib/storage.js';
@@ -26,7 +27,7 @@ function Home() {
     { scope }
   );
   return (
-    <div ref={scope} className="room relative min-h-dvh overflow-hidden flex flex-col items-center justify-center px-6">
+    <div ref={scope} className="room relative min-h-dvh overflow-hidden flex flex-col items-center justify-center px-6 pt-8 pb-20">
       <div className="absolute inset-0 opacity-70">
         <LightRays raysOrigin="top-center" raysColor="#F4EAD5" raysSpeed={0.6} lightSpread={0.45} rayLength={1.6} intensity={0.8} followMouse={false} clickPulse={false} maxDevicePixelRatio={1.25} />
       </div>
@@ -51,6 +52,7 @@ function Home() {
             <Icon name="arrow" size={18} />
           </Link>
         )}
+        <InstallPrompt />
       </div>
       <Link to="/admin" className="absolute bottom-6 z-10 kicker text-cream/30 safe-bottom">
         Panel hosta
