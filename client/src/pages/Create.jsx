@@ -91,6 +91,11 @@ export default function Create() {
           <p className="text-center font-mono text-[11px] text-cream/35 mt-4">
             Zostaniesz hostem – link i hasło dla graczy znajdziesz w poczekalni.
           </p>
+          <p className="text-center font-mono text-[11px] text-cream/55 mt-2">
+            <a href="/prywatnosc" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              Polityka prywatności
+            </a>
+          </p>
         </form>
       </div>
     </div>

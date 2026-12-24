@@ -5,14 +5,17 @@ import Noise from './components/bits/Noise.jsx';
 import LightRays from './components/bits/LightRays.jsx';
 import SplitText from './components/bits/SplitText.jsx';
 import ShinyText from './components/bits/ShinyText.jsx';
+import ConsentPopup from './components/ConsentPopup.jsx';
 import Icon from './components/Icon.jsx';
 import InstallPrompt from './components/InstallPrompt.jsx';
 import { Diamonds, GoatMark } from './components/Logo.jsx';
+import { adsEnabled, reopenConsent } from './lib/consent.js';
 import { gsap, useGSAP, useSmoothScroll } from './lib/motion.js';
 import { session } from './lib/storage.js';
 import Create from './pages/Create.jsx';
 import Join from './pages/Join.jsx';
 import Play from './pages/Play.jsx';
+const Privacy = lazy(() => import('./pages/Privacy.jsx'));
 const AdminHome = lazy(() => import('./admin/AdminHome.jsx'));
 const AdminGame = lazy(() => import('./admin/AdminGame.jsx'));
 
@@ -54,9 +57,19 @@ function Home() {
         )}
         <InstallPrompt />
       </div>
-      <Link to="/admin" className="absolute bottom-6 z-10 kicker text-cream/30 safe-bottom">
-        Panel hosta
-      </Link>
+      <div className="absolute bottom-6 z-10 flex gap-6 kicker !tracking-[0.2em] safe-bottom">
+        <Link to="/admin" className="text-cream/30">
+          Panel hosta
+        </Link>
+        <Link to="/prywatnosc" className="text-cream/55">
+          Prywatność
+        </Link>
+        {adsEnabled && (
+          <button type="button" onClick={reopenConsent} className="uppercase tracking-[inherit] text-cream/55">
+            Cookies
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -72,11 +85,13 @@ export default function App() {
         <Route path="/create" element={<Create />} />
         <Route path="/join/:code" element={<Join />} />
         <Route path="/play/:code" element={<Play />} />
+        <Route path="/prywatnosc" element={<Privacy />} />
         <Route path="/admin" element={<AdminHome />} />
         <Route path="/admin/game/:code" element={<AdminGame />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
+      <ConsentPopup />
       {/* Film grain, dust & scratches over everything */}
       <Noise fixed zIndex={90} opacity={0.11} size={1} fps={18} blendMode="overlay" contrast={0.7} dust={0.35} scratches={0.25} flicker={0.12} />
     </ClickSpark>

@@ -252,6 +252,11 @@ function JoinForm({ code, info, toast, navigate }) {
           <p className="text-center font-mono text-[11px] text-cream/35 mt-4 flex items-center justify-center gap-1.5">
             <Icon name="lock" size={13} /> Zapamiętamy Cię na tym telefonie
           </p>
+          <p className="text-center font-mono text-[11px] text-cream/55 mt-2">
+            <a href="/prywatnosc" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              Polityka prywatności
+            </a>
+          </p>
         </form>
       </div>
     </div>

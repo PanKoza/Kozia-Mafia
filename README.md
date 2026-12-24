@@ -59,6 +59,19 @@ Zmienne środowiskowe:
 ### 4. Frontend → Vercel
 New Project → repozytorium → `Root Directory: client`, framework Vite. Zmienna: `SERVER_URL=https://<twoj-serwis>.onrender.com` (po zmianie zrób Redeploy – adres jest wpisywany w build). `vercel.json` obsługuje routing SPA i service workera.
 
+### 5. Reklamy przed startem gry (opcjonalnie)
+Po kliknięciu „Rozpocznij grę” każdy gracz widzi ekran „Drzwi zamknięte”, a po dotknięciu przycisku reklamę pełnoekranową (jeśli jest dostępna) i dopiero potem swoją rolę. Raz na grę na telefon, także po rewanżu. Bez konfiguracji ekran się nie pojawia. Bloker reklam, brak reklamy albo słaby internet nie blokują wejścia do gry.
+
+1. Załóż konto [AdSense](https://adsense.google.com), dodaj swoją domenę i złóż wniosek o dostęp do reklam w grach HTML5 (H5 Games Ads).
+2. W AdSense → Prywatność i wyświetlanie komunikatów utwórz komunikat dla przepisów europejskich: język polski, trzy przyciski (zgoda, brak zgody, opcje), adres polityki `https://<twoja-domena>/prywatnosc`. **Opublikuj go, zanim włączysz reklamy** – to on zbiera zgodę wymaganą przez Google. Pojawia się w poczekalni u osób, które w okienku cookies przy wejściu na stronę wybrały „Zgadzam się”, a wybór można zmienić na stronie polityki.
+3. W Vercel ustaw `ADSENSE_CLIENT=ca-pub-…` i zrób Redeploy. Plik `/ads.txt` i znacznik weryfikacyjny strony tworzą się same. Dane administratora w polityce prywatności są wpisane w `client/vite.config.js` (można je nadpisać przez `PRIVACY_ADMIN` i `PRIVACY_EMAIL`).
+4. Podgląd okienka na stronie: `https://<twoja-domena>/prywatnosc?fc=alwaysshow&fctype=gdpr`, potem „Szczegóły zgody w Google” (widoczne po wybraniu „Zgadzam się” w okienku cookies).
+
+Test bez konta: `ADS_TEST=on` w `client/.env` pokazuje reklamy próbne Google (na przemian: jest reklama / brak reklamy). Nie ustawiaj tego na produkcji.
+
+### 6. Statystyki odwiedzin (Vercel Web Analytics)
+W Vercel otwórz projekt → Analytics → Enable i zrób Redeploy. Statystyki działają tylko w wersji produkcyjnej. Kody gier i tokeny z linków powrotu są usuwane z adresów przed wysłaniem (`client/src/lib/analytics.js`).
+
 ## Jak grać
 
 1. Host loguje się na `/admin`, tworzy grę (nazwa, hasło, liczba mafiozów) i udostępnia link/QR. Jeśli host też gra, wpisuje swój nick w polu „Ja też gram” – trafia od razu do aplikacji gracza (szczegóły niżej).

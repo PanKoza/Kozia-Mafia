@@ -3,6 +3,8 @@ import SplitText from '../components/bits/SplitText.jsx';
 import Icon from '../components/Icon.jsx';
 import { GoatMark } from '../components/Logo.jsx';
 import { Num, Rule } from '../components/ui.jsx';
+import { loadAds } from '../lib/ads.js';
+import { useConsent } from '../lib/consent.js';
 import { gsap, useGSAP } from '../lib/motion.js';
 import { HostLobby } from './HostPanel.jsx';
 import NotifyPrompt from './NotifyPrompt.jsx';
@@ -12,6 +14,12 @@ export default function Lobby({ state, emitRaw, hostAct }) {
   const scope = useRef(null);
   const listRef = useRef(null);
   const known = useRef(new Set(players.map((p) => p.id)));
+
+  const consent = useConsent();
+  // Preload the ad shown right after the host starts the game (no-op without ads or consent).
+  useEffect(() => {
+    loadAds();
+  }, [consent]);
 
   useGSAP(
     () => {
@@ -98,7 +106,7 @@ export default function Lobby({ state, emitRaw, hostAct }) {
 
         <p data-in className="mt-8 font-mono text-[12px] text-cream/40 leading-relaxed flex gap-2">
           <Icon name="bell" size={15} className="mt-0.5" />
-          Na iPhonie dodaj grę do ekranu głównego (Udostępnij → „Do ekranu początkowego”), żeby dostawać powiadomienia.
+          Na iPhonie dodaj grę do ekranu głównego (Udostępnij → „Do ekranu głównego”), żeby dostawać powiadomienia.
         </p>
       </div>
     </div>

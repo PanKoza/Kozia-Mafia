@@ -5,6 +5,7 @@ import Countdown, { ReadyButton } from '../components/Countdown.jsx';
 import Icon from '../components/Icon.jsx';
 import { GoatMark } from '../components/Logo.jsx';
 import { Spinner, useToast } from '../components/ui.jsx';
+import { adsEnabled, useConsent } from '../lib/consent.js';
 import { HAPTIC, vibrate } from '../lib/haptics.js';
 import { gsap, reducedMotion, scrollToTop } from '../lib/motion.js';
 import { localNotify } from '../lib/push.js';
@@ -22,6 +23,7 @@ import MinigameIntro from '../player/games/MinigameIntro.jsx';
 import PlayersTab from '../player/PlayersTab.jsx';
 import PowersTab from '../player/PowersTab.jsx';
 import RewardReveal from '../player/RewardReveal.jsx';
+import StartGate from '../player/StartGate.jsx';
 import { RulesList } from '../player/rules.jsx';
 
 const TABS = [
@@ -101,6 +103,10 @@ function PlayerApp({ code, state, act, hostAct, connected, toast }) {
   // New key for every rematch → everyone sees the intro, rules and their new role again.
   const onboardKey = `onboard:${code}:${me.id}${game.gameNo > 1 ? `:${game.gameNo}` : ''}`;
   const [onboarded, setOnboarded] = useState(() => flags.get(onboardKey));
+  // Ad break before the role reveal: once per game and device, only when ads are configured and not refused.
+  const gateKey = `gate:${onboardKey}`;
+  const consent = useConsent();
+  const [gatePassed, setGatePassed] = useState(() => !adsEnabled || flags.get(gateKey));
   const [tab, setTab] = useState('game');
   const [splash, setSplash] = useState(null);
   const [hostOpen, setHostOpen] = useState(false);
@@ -175,6 +181,16 @@ function PlayerApp({ code, state, act, hostAct, connected, toast }) {
     const bar = nav.querySelector('[data-bar]');
     if (btn && bar) gsap.to(bar, { x: btn.offsetLeft + btn.offsetWidth / 2 - 14, duration: 0.5, ease: 'expo.out' });
   }, [tab, tabs.length, onboarded]);
+
+  if (!onboarded && !gatePassed && consent !== 'necessary' && game.status !== 'ended')
+    return (
+      <StartGate
+        onDone={() => {
+          flags.set(gateKey);
+          setGatePassed(true);
+        }}
+      />
+    );
 
   if (!onboarded)
     return (

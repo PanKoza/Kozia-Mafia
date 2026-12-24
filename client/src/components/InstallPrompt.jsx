@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useConsent } from '../lib/consent.js';
 import { installSnoozed, promptInstall, snoozeInstall, useInstallMode } from '../lib/install.js';
 import Icon from './Icon.jsx';
 import { Button, Modal, useToast } from './ui.jsx';
@@ -25,16 +26,17 @@ const STEPS = {
 /** Home-screen popup encouraging to install the app + a small link to reopen it. */
 export default function InstallPrompt() {
   const mode = useInstallMode();
+  const consent = useConsent();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Let the intro animation finish first.
+  // Let the intro animation finish and never cover the cookie popup.
   useEffect(() => {
-    if (!mode || installSnoozed()) return;
+    if (!mode || !consent || installSnoozed()) return;
     const id = setTimeout(() => setOpen(true), 2500);
     return () => clearTimeout(id);
-  }, [mode]);
+  }, [mode, consent]);
 
   if (!mode) return null;
 
